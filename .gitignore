@@ -1,0 +1,17 @@
+# Claude Code ekip dosyaları (repoya girmez)
+.claude/
+claude_subagent.md
+kurulum.md
+CLAUDE.local.md
+
+# Ekip içi çalışma belgeleri (repoya girmez)
+Dokumanlar/
+Product_Ownerın_Not_Defteri/
+
+# Genel
+.DS_Store
+node_modules/
+.expo/
+.env
+.env.*
+!.env.example
