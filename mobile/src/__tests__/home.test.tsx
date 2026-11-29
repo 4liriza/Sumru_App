@@ -1,19 +1,20 @@
 import { render, screen } from '@testing-library/react-native';
 
 import HomeScreen from '@/app/index';
+import tr from '@/i18n/locales/tr.json';
 
 describe('HomeScreen', () => {
-  it('başlığı başlık rolü ve erişilebilirlik etiketiyle gösterir', async () => {
+  it('başlığı başlık rolüyle ve çeviri dosyasındaki metinle gösterir', async () => {
     await render(<HomeScreen />);
 
     const header = screen.getByRole('header');
     expect(header).toBeTruthy();
-    expect(header.props.accessibilityLabel).toBe('Sumru');
+    expect(screen.getByText(tr.home.title)).toBe(header);
   });
 
-  it('alt başlığı erişilebilirlik etiketiyle gösterir', async () => {
+  it('alt başlığı çeviri dosyasındaki metinle gösterir', async () => {
     await render(<HomeScreen />);
 
-    expect(screen.getByLabelText('Erişilebilir kampüs ve şehir navigasyonu')).toBeTruthy();
+    expect(screen.getByText(tr.home.subtitle)).toBeTruthy();
   });
 });

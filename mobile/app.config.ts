@@ -33,7 +33,7 @@ const config: ExpoConfig = {
       },
     },
   },
-  plugins: ['expo-router'],
+  plugins: ['expo-router', 'expo-localization'],
   experiments: {
     typedRoutes: true,
   },

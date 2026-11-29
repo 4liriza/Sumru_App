@@ -1,18 +1,15 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
-// TODO(T-22b): bu metinler i18next çeviri dosyasına taşınacak.
-const TITLE = 'Sumru';
-const SUBTITLE = 'Erişilebilir kampüs ve şehir navigasyonu';
-
 export default function HomeScreen() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.container}>
-      <Text accessibilityRole="header" accessibilityLabel={TITLE} style={styles.title}>
-        {TITLE}
+      <Text accessibilityRole="header" style={styles.title}>
+        {t('home.title')}
       </Text>
-      <Text accessibilityLabel={SUBTITLE} style={styles.subtitle}>
-        {SUBTITLE}
-      </Text>
+      <Text style={styles.subtitle}>{t('home.subtitle')}</Text>
     </View>
   );
 }
