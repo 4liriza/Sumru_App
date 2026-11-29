@@ -1,6 +1,10 @@
 import type { ExpoConfig } from 'expo/config';
 
 // Harita anahtarları ortam değişkeninden okunur; yoksa derleme kırılmaz (Google sağlayıcısı kapalı kalır).
+// Bunlar Google Maps istemci anahtarlarıdır ve uygulamaya gömülür: react-native-maps eklentisinin props'u olarak
+// genel yapılandırma çıktısında (plugins) ve native dosyalarda (Android manifest, iOS Info.plist/AppDelegate) yer alır.
+// Asıl koruma anahtarın Google Cloud'da kısıtlanmasıdır (Android: paket adı + SHA-1, iOS: bundle ID,
+// her ikisi yalnızca ilgili Maps SDK API'siyle). Anahtar repoya veya gizli kanallara konmaz, ancak pakette görünür.
 const googleMapsApiKeyIos = process.env.GOOGLE_MAPS_API_KEY_IOS ?? '';
 const googleMapsApiKeyAndroid = process.env.GOOGLE_MAPS_API_KEY_ANDROID ?? '';
 
@@ -28,7 +32,8 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-localization',
-    // Anahtarlar yalnızca bu eklentiye verilir (iOS: GMSServices + Google pod, Android: manifest meta-data).
+    // Anahtarlar yalnızca bu eklentiye verilir (iOS: GMSServices + Google pod, Android: manifest meta-data);
+    // bu nedenle eklenti props'u olarak yapılandırma çıktısında ve native dosyalarda görünür (bkz. dosya başı notu).
     // Map ID kullanılmaz.
     [
       'react-native-maps',
@@ -53,7 +58,8 @@ const config: ExpoConfig = {
     ],
   ],
   extra: {
-    // Yalnızca "anahtar var mı" bilgisi; anahtarın kendisi pakete girmez.
+    // `extra` içine yalnızca "anahtar var mı" bayrağı (boolean) yazılır; anahtarın kendisi buraya konmaz.
+    // Anahtar yine de plugins props'unda ve native dosyalarda bulunur.
     googleMapsConfigured: {
       ios: googleMapsApiKeyIos !== '',
       android: googleMapsApiKeyAndroid !== '',

@@ -36,9 +36,23 @@ describe('app.config', () => {
       iosGoogleMapsApiKey: 'ios-test',
       androidGoogleMapsApiKey: 'android-test',
     });
-    // Anahtarın kendisi extra içine girmez; yalnızca "var mı" bayrağı.
+    // Sınanan: anahtar `extra` alanına girmez, orada yalnızca boolean bayrak vardır.
+    // Sınanmayan: anahtarın pakete girmediği iddiası yok; anahtar plugins props'unda (yukarıda) bulunur
+    // ve native dosyalara yazılır. Koruma Google Cloud kısıtlamalarıdır.
     expect(config.extra?.googleMapsConfigured).toEqual({ ios: true, android: true });
     expect(JSON.stringify(config.extra)).not.toContain('test');
+  });
+
+  it('anahtarlar react-native-maps eklentisi props\'unda bulunur (pakete gömülür, extra\'da yok)', () => {
+    const config = loadConfig({
+      GOOGLE_MAPS_API_KEY_IOS: 'ios-test',
+      GOOGLE_MAPS_API_KEY_ANDROID: 'android-test',
+    });
+
+    expect(JSON.stringify(config.plugins)).toContain('ios-test');
+    expect(JSON.stringify(config.plugins)).toContain('android-test');
+    expect(JSON.stringify(config.extra)).not.toContain('ios-test');
+    expect(JSON.stringify(config.extra)).not.toContain('android-test');
   });
 
   it('konum eklentisinde arka plan ve her zaman izinleri kapalıdır', () => {
