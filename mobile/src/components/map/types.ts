@@ -16,10 +16,15 @@ export interface MapMarkerData {
   coordinate: MapCoordinate;
   title?: string;
   description?: string;
+  /** Ekran okuyucu etiketi (çeviri dosyasından gelmeli); verilmezse title kullanılır. */
+  accessibilityLabel?: string;
 }
 
 export interface SumruMapProps {
-  /** Ekran okuyucu için haritanın açıklaması (çeviri dosyasından gelmeli). */
+  /**
+   * Haritanın açıklaması (çeviri dosyasından gelmeli). Harita içeriğini gizlememesi için
+   * MapView'a değil, sarmalayıcı View'a verilir; işaretçiler ayrı ayrı erişilebilir kalır.
+   */
   accessibilityLabel: string;
   accessibilityHint?: string;
   /** Başlangıç bölgesi; verilmezse src/config/default-region.ts kullanılır. */

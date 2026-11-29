@@ -20,6 +20,16 @@ jest.mock('react-native-maps', () => {
 });
 
 jest.mock('expo-location', () => ({
-  requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  PermissionStatus: { UNDETERMINED: 'undetermined', GRANTED: 'granted', DENIED: 'denied' },
+  getForegroundPermissionsAsync: jest.fn(async () => ({
+    granted: true,
+    status: 'granted',
+    canAskAgain: true,
+  })),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({
+    granted: true,
+    status: 'granted',
+    canAskAgain: true,
+  })),
   hasServicesEnabledAsync: jest.fn(async () => true),
 }));

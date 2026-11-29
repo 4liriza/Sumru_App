@@ -1,14 +1,19 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
-import * as Location from 'expo-location';
+import { render, screen } from '@testing-library/react-native';
 
-import HomeScreen from '@/app/index';
 import { SumruMap } from '@/components/map';
 import { DEFAULT_REGION } from '@/config/default-region';
-import { SAMPLE_ROUTE } from '@/spike/sample-route';
 import tr from '@/i18n/locales/tr.json';
+import { SAMPLE_ROUTE } from '@/spike/sample-route';
 
-const mockedRequest = jest.mocked(Location.requestForegroundPermissionsAsync);
-const mockedServices = jest.mocked(Location.hasServicesEnabledAsync);
+// Not: react-native-maps taklittir (src/test/setup.ts). Bu testler "prop doğru geçti"yi sınar;
+// harita çizimi, işaretçi erişilebilirliği ve sağlayıcı davranışı cihazda doğrulanmadı.
+
+const mockIsConfigured = jest.fn<boolean, []>();
+jest.mock('@/config/maps', () => ({ isGoogleMapsConfigured: () => mockIsConfigured() }));
+
+beforeEach(() => {
+  mockIsConfigured.mockReturnValue(false);
+});
 
 describe('SumruMap', () => {
   it('bölge verilmezse varsayılan bölgeyi ayar dosyasından alır', async () => {
@@ -23,11 +28,19 @@ describe('SumruMap', () => {
     expect(screen.getByText(tr.map.attribution)).toBeTruthy();
   });
 
-  it('polyline koordinatlarını ve erişilebilirlik etiketini haritaya iletir', async () => {
+  it('polyline koordinatlarını haritaya iletir', async () => {
     await render(<SumruMap accessibilityLabel="harita" polyline={SAMPLE_ROUTE} />);
 
     expect(screen.getByTestId('mock-polyline').props.coordinates).toEqual(SAMPLE_ROUTE);
-    expect(screen.getByTestId('mock-map-view').props.accessibilityLabel).toBe('harita');
+  });
+
+  it('etiketi sarmalayıcıya verir, MapView accessible olmaz (işaretçilere erişim kapanmasın)', async () => {
+    await render(<SumruMap accessibilityLabel="harita" testID="sumru-map" />);
+
+    expect(screen.getByTestId('sumru-map').props.accessibilityLabel).toBe('harita');
+    const mapProps = screen.getByTestId('mock-map-view').props;
+    expect(mapProps.accessible).toBeUndefined();
+    expect(mapProps.accessibilityLabel).toBeUndefined();
   });
 
   it('tek noktalı çizgiyi çizmez', async () => {
@@ -36,55 +49,62 @@ describe('SumruMap', () => {
     expect(screen.queryByTestId('mock-polyline')).toBeNull();
   });
 
-  it('Google anahtarı yokken sağlayıcıyı zorlamaz ve bilgi metni gösterir', async () => {
+  it('anahtarlı dalda Google sağlayıcısını seçer ve anahtar notunu göstermez', async () => {
+    mockIsConfigured.mockReturnValue(true);
+    await render(<SumruMap accessibilityLabel="harita" />);
+
+    expect(screen.getByTestId('mock-map-view').props.provider).toBe('google');
+    expect(screen.queryByText(tr.map.noKey)).toBeNull();
+  });
+
+  it('anahtarsız dalda sağlayıcıyı zorlamaz ve (geliştirme derlemesinde) not gösterir', async () => {
     await render(<SumruMap accessibilityLabel="harita" />);
 
     expect(screen.getByTestId('mock-map-view').props.provider).toBeUndefined();
     expect(screen.getByText(tr.map.noKey)).toBeTruthy();
   });
-});
 
-describe('HomeScreen haritası', () => {
-  beforeEach(() => {
-    mockedRequest.mockReset();
-    mockedServices.mockReset();
-    mockedServices.mockResolvedValue(true);
+  it('anahtarsız notu üretim derlemesinde (__DEV__ false) göstermez', async () => {
+    const original = (globalThis as { __DEV__?: boolean }).__DEV__;
+    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+    try {
+      await render(<SumruMap accessibilityLabel="harita" />);
+      expect(screen.queryByText(tr.map.noKey)).toBeNull();
+      expect(screen.getByText(tr.map.attribution)).toBeTruthy();
+    } finally {
+      (globalThis as { __DEV__?: boolean }).__DEV__ = original;
+    }
   });
 
-  it('örnek rotayı ve çeviri dosyasındaki harita etiketini gösterir', async () => {
-    mockedRequest.mockResolvedValue({ granted: true } as Location.LocationPermissionResponse);
-    await render(<HomeScreen />);
+  it('işaretçileri key, title ve accessibilityLabel ile eşler, tracksViewChanges kapalıdır', async () => {
+    const markers = [
+      {
+        id: 'a',
+        coordinate: { latitude: 1, longitude: 2 },
+        title: 'Başlık A',
+        accessibilityLabel: 'Etiket A',
+      },
+      { id: 'b', coordinate: { latitude: 3, longitude: 4 }, title: 'Başlık B' },
+    ];
+    await render(<SumruMap accessibilityLabel="harita" markers={markers} />);
 
-    await waitFor(() =>
-      expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(true),
-    );
-    expect(screen.getByTestId('mock-polyline').props.coordinates).toEqual(SAMPLE_ROUTE);
-    expect(screen.getByTestId('mock-map-view').props.accessibilityLabel).toBe(tr.home.mapLabel);
-    expect(screen.queryByText(tr.map.location.denied)).toBeNull();
+    const rendered = screen.getAllByTestId('mock-marker');
+    expect(rendered).toHaveLength(2);
+    expect(rendered[0].props.title).toBe('Başlık A');
+    expect(rendered[0].props.accessibilityLabel).toBe('Etiket A');
+    expect(rendered[0].props.coordinate).toEqual({ latitude: 1, longitude: 2 });
+    expect(rendered[0].props.tracksViewChanges).toBe(false);
+    expect(rendered[1].props.title).toBe('Başlık B');
+    expect(rendered[1].props.accessibilityLabel).toBeUndefined();
   });
 
-  it('konum izni reddedilince bilgi metni görünür, harita çalışır', async () => {
-    mockedRequest.mockResolvedValue({ granted: false } as Location.LocationPermissionResponse);
-    await render(<HomeScreen />);
+  it('bölge değişimini yalnızca bölge alanlarıyla onRegionChange a iletir', async () => {
+    const onRegionChange = jest.fn();
+    await render(<SumruMap accessibilityLabel="harita" onRegionChange={onRegionChange} />);
 
-    expect(await screen.findByText(tr.map.location.denied)).toBeTruthy();
-    expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
-    expect(screen.getByTestId('mock-polyline')).toBeTruthy();
-  });
+    const region = { latitude: 1, longitude: 2, latitudeDelta: 0.1, longitudeDelta: 0.2 };
+    screen.getByTestId('mock-map-view').props.onRegionChangeComplete({ ...region, ekstra: 1 });
 
-  it('konum servisi kapalıyken bilgi metni görünür', async () => {
-    mockedRequest.mockResolvedValue({ granted: true } as Location.LocationPermissionResponse);
-    mockedServices.mockResolvedValue(false);
-    await render(<HomeScreen />);
-
-    expect(await screen.findByText(tr.map.location.unavailable)).toBeTruthy();
-    expect(screen.getByTestId('mock-map-view').props.showsUserLocation).toBe(false);
-  });
-
-  it('izin isteği hata verirse çökmez ve bilgi metni gösterir', async () => {
-    mockedRequest.mockRejectedValue(new Error('hata'));
-    await render(<HomeScreen />);
-
-    expect(await screen.findByText(tr.map.location.unavailable)).toBeTruthy();
+    expect(onRegionChange).toHaveBeenCalledWith(region);
   });
 });
