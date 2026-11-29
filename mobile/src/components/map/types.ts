@@ -22,8 +22,8 @@ export interface MapMarkerData {
 
 export interface SumruMapProps {
   /**
-   * Haritanın açıklaması (çeviri dosyasından gelmeli). Harita içeriğini gizlememesi için
-   * MapView'a değil, sarmalayıcı View'a verilir; işaretçiler ayrı ayrı erişilebilir kalır.
+   * Haritanın açıklaması (çeviri dosyasından gelmeli). Haritadan önce gelen, görünür kısa bir
+   * `accessible` öğede hem gösterilir hem okunur; MapView'a verilmez, işaretçiler erişilebilir kalır.
    */
   accessibilityLabel: string;
   accessibilityHint?: string;

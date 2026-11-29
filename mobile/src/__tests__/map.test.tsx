@@ -34,13 +34,31 @@ describe('SumruMap', () => {
     expect(screen.getByTestId('mock-polyline').props.coordinates).toEqual(SAMPLE_ROUTE);
   });
 
-  it('etiketi sarmalayıcıya verir, MapView accessible olmaz (işaretçilere erişim kapanmasın)', async () => {
-    await render(<SumruMap accessibilityLabel="harita" testID="sumru-map" />);
+  it('etiketi ayrı accessible öğeye verir; sarmalayıcı ve MapView accessible olmaz', async () => {
+    await render(
+      <SumruMap accessibilityLabel="harita" accessibilityHint="ipucu" testID="sumru-map" />,
+    );
 
-    expect(screen.getByTestId('sumru-map').props.accessibilityLabel).toBe('harita');
+    const label = screen.getByTestId('map-label');
+    expect(label.props.accessible).toBe(true);
+    expect(label.props.accessibilityLabel).toBe('harita');
+    expect(label.props.accessibilityHint).toBe('ipucu');
+    expect(label.props.pointerEvents).toBe('none');
+    const wrapper = screen.getByTestId('sumru-map');
+    expect(wrapper.props.accessible).toBeUndefined();
+    expect(wrapper.props.accessibilityLabel).toBeUndefined();
     const mapProps = screen.getByTestId('mock-map-view').props;
     expect(mapProps.accessible).toBeUndefined();
     expect(mapProps.accessibilityLabel).toBeUndefined();
+  });
+
+  it('atıf ve anahtar notu en az 2.0 yazı ölçeğine izin verir', async () => {
+    await render(<SumruMap accessibilityLabel="harita" />);
+
+    expect(screen.getByText(tr.map.attribution).props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(screen.getByText(tr.map.noKey).props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
   });
 
   it('tek noktalı çizgiyi çizmez', async () => {
@@ -76,7 +94,7 @@ describe('SumruMap', () => {
     }
   });
 
-  it('işaretçileri key, title ve accessibilityLabel ile eşler, tracksViewChanges kapalıdır', async () => {
+  it('işaretçileri key, title ve accessibilityLabel (yedek: title) ile eşler, tracksViewChanges kapalıdır', async () => {
     const markers = [
       {
         id: 'a',
@@ -95,7 +113,8 @@ describe('SumruMap', () => {
     expect(rendered[0].props.coordinate).toEqual({ latitude: 1, longitude: 2 });
     expect(rendered[0].props.tracksViewChanges).toBe(false);
     expect(rendered[1].props.title).toBe('Başlık B');
-    expect(rendered[1].props.accessibilityLabel).toBeUndefined();
+    // Etiket verilmezse title yedeği kullanılır.
+    expect(rendered[1].props.accessibilityLabel).toBe('Başlık B');
   });
 
   it('bölge değişimini yalnızca bölge alanlarıyla onRegionChange a iletir', async () => {

@@ -11,7 +11,8 @@ import type { SumruMapProps } from './types';
 
 const ROUTE_COLOR = '#0B4FA0';
 const ROUTE_WIDTH = 6;
-const OVERLAY_MAX_FONT_SCALE = 1.5;
+// WCAG 1.4.4: metin %200'e kadar büyüyebilmeli.
+const OVERLAY_MAX_FONT_SCALE = 2;
 
 // Uygulamada react-native-maps'e dokunan TEK dosya (ESLint ile zorunlu).
 function SumruMapComponent({
@@ -59,7 +60,7 @@ function SumruMapComponent({
           coordinate={m.coordinate}
           title={m.title}
           description={m.description}
-          accessibilityLabel={m.accessibilityLabel}
+          accessibilityLabel={m.accessibilityLabel ?? m.title}
           tracksViewChanges={false}
         />
       )),
@@ -67,13 +68,40 @@ function SumruMapComponent({
   );
 
   return (
-    // Etiket sarmalayıcıda; MapView'a accessible verilmez (işaretçilere erişim kapanırdı).
-    <View
-      style={styles.container}
-      testID={testID}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-    >
+    <View style={styles.container} testID={testID}>
+      {/*
+        Okuma sırası: harita açıklaması, atıf, sonra harita. Etiket MapView'a/sarmalayıcıya
+        verilmez (işaretçilere erişim kapanırdı); ayrı, görünür kısa bir öğede durur.
+        Görsel olarak haritanın üstünde kalması için zIndex/elevation kullanılır.
+      */}
+      <SafeAreaView edges={['bottom']} style={styles.bottomArea} pointerEvents="none">
+        <View
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={accessibilityHint}
+          pointerEvents="none"
+          style={styles.caption}
+          testID="map-label"
+        >
+          <Text maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE} style={styles.overlayText}>
+            {accessibilityLabel}
+          </Text>
+        </View>
+        {__DEV__ && !googleConfigured ? (
+          <View style={styles.noKey} accessible accessibilityRole="alert">
+            <Text maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE} style={styles.overlayText}>
+              {t('map.noKey')}
+            </Text>
+          </View>
+        ) : null}
+        <Text
+          maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE}
+          style={[styles.overlayText, styles.attribution]}
+        >
+          {t('map.attribution')}
+        </Text>
+      </SafeAreaView>
       <MapView
         style={styles.map}
         // Anahtar yokken Google sağlayıcısı istenirse iOS'ta native çökme olur; bu yüzden koşullu.
@@ -92,21 +120,6 @@ function SumruMapComponent({
         ) : null}
         {markerElements}
       </MapView>
-      <SafeAreaView edges={['bottom']} style={styles.bottomArea} pointerEvents="none">
-        {__DEV__ && !googleConfigured ? (
-          <View style={styles.noKey} accessible accessibilityRole="alert">
-            <Text maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE} style={styles.overlayText}>
-              {t('map.noKey')}
-            </Text>
-          </View>
-        ) : null}
-        <Text
-          maxFontSizeMultiplier={OVERLAY_MAX_FONT_SCALE}
-          style={[styles.overlayText, styles.attribution]}
-        >
-          {t('map.attribution')}
-        </Text>
-      </SafeAreaView>
     </View>
   );
 }
@@ -121,19 +134,28 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    zIndex: 1,
+    elevation: 1,
     flexDirection: 'column',
-    gap: 8,
     paddingHorizontal: 8,
     paddingBottom: 8,
   },
+  caption: {
+    alignSelf: 'flex-start',
+    padding: 6,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+  },
   noKey: {
     alignSelf: 'stretch',
+    marginTop: 8,
     padding: 8,
     borderRadius: 6,
     backgroundColor: '#FFFFFF',
   },
   attribution: {
     alignSelf: 'flex-end',
+    marginTop: 8,
     paddingHorizontal: 6,
     paddingVertical: 2,
     backgroundColor: '#FFFFFF',

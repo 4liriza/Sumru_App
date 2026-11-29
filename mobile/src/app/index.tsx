@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
+  Platform,
   Text,
   useWindowDimensions,
   View,
@@ -16,6 +18,9 @@ import type { LocationStatus } from '@/location/useForegroundLocationStatus';
 import { SAMPLE_ROUTE } from '@/spike/sample-route';
 
 const OVERLAY_MAX_HEIGHT_RATIO = 0.4;
+// WCAG 1.4.4: gövde metni %200'e kadar büyüyebilmeli; taşmayı ScrollView + maxHeight karşılar.
+const BODY_MAX_FONT_SCALE = 2;
+const TITLE_MAX_FONT_SCALE = 1.3;
 
 function locationMessageKey(status: LocationStatus) {
   if (status === 'denied') return 'map.location.denied';
@@ -31,37 +36,52 @@ export default function HomeScreen() {
 
   const messageKey = locationMessageKey(locationStatus);
   const message = messageKey ? t(messageKey) : null;
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
-  // Durum değişimi sesli duyurulur; metin ayrıca ekranda görünür (yalnızca sesle verilmez).
+  // Tek duyuru kanalı: iOS'ta announceForAccessibility; Android'de aşağıdaki canlı bölge.
+  // Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
   useEffect(() => {
-    if (message) AccessibilityInfo.announceForAccessibility(message);
+    if (message && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
   }, [message]);
+
+  // İçerik kaydırılabilir olduğunda kaydırma çubuğu kısa süre görünür (ipucu).
+  const flashScrollbar = useCallback(() => scrollRef.current?.flashScrollIndicators?.(), []);
 
   return (
     <View style={styles.container}>
-      {/* Okuma sırası: önce başlık/durum, sonra harita. Görsel üstte kalması için zIndex/elevation. */}
+      {/* Okuma sırası: önce durum, sonra başlık, sonra harita. Görsel üstte kalması için zIndex/elevation. */}
       <SafeAreaView edges={['top']} style={styles.overlay} pointerEvents="box-none">
         <ScrollView
+          ref={scrollRef}
+          pointerEvents="box-none"
           style={{ maxHeight: height * OVERLAY_MAX_HEIGHT_RATIO }}
-          contentContainerStyle={styles.overlayContent}
+          // contentContainer için pointerEvents prop'u yoktur (RN API); kartlar arası boşluk
+          // gap yerine kartların marginTop'u ile verilir.
+          indicatorStyle="black"
+          persistentScrollbar
+          onContentSizeChange={flashScrollbar}
         >
-          <View style={styles.card}>
-            <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={styles.title}>
-              {t('home.title')}
-            </Text>
-            <Text maxFontSizeMultiplier={1.5} style={styles.subtitle}>
-              {t('home.subtitle')}
-            </Text>
-          </View>
-          {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır; yalnızca içindeki metin değişir. */}
-          <View accessibilityLiveRegion="polite">
+          {/* Android'de canlı bölge kapsayıcısı hep bağlı kalır (mesaj yokken yüksekliği 0). */}
+          <View accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}>
             {message ? (
-              <View style={styles.card} accessible accessibilityRole="alert">
-                <Text maxFontSizeMultiplier={1.5} style={styles.info}>
+              <View style={styles.card} accessible>
+                <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.info}>
                   {message}
                 </Text>
               </View>
             ) : null}
+          </View>
+          <View style={styles.card}>
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}
+              style={styles.title}
+            >
+              {t('home.title')}
+            </Text>
+            <Text maxFontSizeMultiplier={BODY_MAX_FONT_SCALE} style={styles.subtitle}>
+              {t('home.subtitle')}
+            </Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -88,10 +108,8 @@ const styles = StyleSheet.create({
     elevation: 2,
     paddingHorizontal: 12,
   },
-  overlayContent: {
-    gap: 8,
-  },
   card: {
+    marginTop: 8,
     padding: 12,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
