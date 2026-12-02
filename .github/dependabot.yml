@@ -1,0 +1,37 @@
+version: 2
+updates:
+  # GitHub Actions: eylemler tam commit SHA'sına sabit; güncellemeler PR olarak gelir.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+
+  # Mobil bağımlılıklar. Expo SDK'sına bağlı paketler (expo, react, react-native, jest-expo,
+  # typescript ...) tek tek güncellenmez; SDK yükseltmesinde `npx expo install --fix` ile
+  # birlikte güncellenir. Geri kalanlar haftalık, tek bir gruplanmış PR olarak gelir.
+  - package-ecosystem: "npm"
+    directory: "/mobile"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      mobile-dev-tools:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "react-test-renderer"
+      - dependency-name: "jest-expo"
+      - dependency-name: "typescript"
+      - dependency-name: "@types/react"

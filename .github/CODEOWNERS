@@ -1,0 +1,8 @@
+# Klasör sahipleri. Bu yollara dokunan PR'larda sahipler otomatik reviewer olarak istenir.
+# Sahipliği zorunlu inceleme yapmak için GitHub'da "Require review from Code Owners"
+# ayarı ayrıca açılmalıdır.
+/mobile/ @CemOnat00
+/.github/ @CemOnat00
+/supabase/ @4liriza
+
+# Rotalama (pgRouting, OSM içe aktarma) klasörü netleşince Burak (@ElderWanderer0) eklenecek.
