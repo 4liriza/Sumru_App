@@ -1,0 +1,9 @@
+node_modules
+.expo
+dist
+coverage
+package-lock.json
+architecture.md
+todo.md
+tech-debt.md
+reports

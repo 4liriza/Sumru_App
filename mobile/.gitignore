@@ -1,0 +1,27 @@
+# Üretilen yerel (native) klasörler
+/ios
+/android
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Ortam dosyaları (örnek hariç)
+.env
+.env.*
+!.env.example
+
+# Test / araçlar
+coverage/
+*.tsbuildinfo
+.metro-health-check*
+
+# İmzalama
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem

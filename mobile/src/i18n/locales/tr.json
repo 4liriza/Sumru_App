@@ -1,0 +1,16 @@
+{
+  "home": {
+    "title": "Sumru",
+    "subtitle": "Erişilebilir kampüs ve şehir navigasyonu",
+    "mapLabel": "Harita. Örnek bir rota çizgisi gösteriliyor."
+  },
+  "map": {
+    "attribution": "© OpenStreetMap katkıcıları",
+    "noKey": "Harita sağlayıcı anahtarı tanımlı değil; harita altlığı görünmeyebilir.",
+    "location": {
+      "denied": "Konum izni verilmedi. Harita, konumunuz gösterilmeden açıldı. İzin vermek için cihaz ayarlarına gidin.",
+      "servicesDisabled": "Konum servisi kapalı. Açmak için cihaz ayarlarına gidin.",
+      "error": "Konumunuz şu an alınamadı. Birazdan uygulamayı yeniden açmayı deneyin."
+    }
+  }
+}
