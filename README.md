@@ -43,7 +43,7 @@ Repoya girmeyenler (`.gitignore`'da): `Dokumanlar/` (TÜBİTAK ve proje planı t
 - **Erişilebilirlik zorunludur.** Her ekranda ekran okuyucu etiketi, en az 44×44 pt dokunma alanı, en az 4.5:1 kontrast. Hiçbir bilgi yalnızca renkle veya yalnızca sesle verilmez.
 - **Test yazmadan iş bitmiş sayılmaz.** Bir değişiklik PR'dan önce lint, tip kontrolü ve testten geçer (CI de çalıştırır).
 
-## Mobil geliştirme (Expo iskeleti kurulunca geçerli olacak)
+## Mobil geliştirme
 
 ```bash
 cd mobile
@@ -52,8 +52,6 @@ npm run lint
 npm run typecheck
 npm test
 ```
-
-Mobil iskelet henüz kurulmadı (Trello T-22). Komutlar kurulunca çalışır.
 
 ## Veri ve lisans
 
