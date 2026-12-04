@@ -35,3 +35,10 @@ updates:
       - dependency-name: "jest-expo"
       - dependency-name: "typescript"
       - dependency-name: "@types/react"
+      # ESLint ana sürümleri elle yükseltilir: eslint-plugin-import ESLint 10'u henüz desteklemiyor.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint-config-*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint-plugin-*"
+        update-types: ["version-update:semver-major"]
