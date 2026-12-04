@@ -1,6 +1,6 @@
 # Sumru
 
-Engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs/şehir navigasyonu. Mobil uygulama (React Native + Expo), backend Supabase (PostgreSQL + PostGIS), rotalama pgRouting. Pilot bölge KTÜ kampüsü; sistem kuruma bağımsız ve çok bölgeli tasarlanır (KTÜ'ye özgü değer koda gömülmez).
+Engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs navigasyonu. Mobil uygulama (React Native + Expo), backend Supabase (PostgreSQL + PostGIS), rotalama pgRouting. Kapsam yalnızca KTÜ kampüsüdür (9 Kasım kararı). Kampüs sınırı, koordinatlar ve eşikler koda gömülmez; ayar veya seed dosyasında durur.
 
 ## Roller
 

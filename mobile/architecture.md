@@ -3,7 +3,7 @@
 Kapsam: yalnızca `mobile/`. Supabase şeması/RLS (Ali) ve rotalama/pgRouting (Burak) bu belgede yalnızca arayüz sözleşmesi olarak yer alır; içeriklerine karar verilmez. Kaynaklar: CLAUDE.md, Trello [Cem] kartları. Bilinmeyen kısım için tahmin yazılmaz, "KARAR BEKLİYOR" yazılır.
 
 ## 1. Genel bakış
-Sumru: engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs/şehir navigasyonu. Pilot KTÜ; sistem çok bölgeli, kuruma bağımsız.
+Sumru: engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs navigasyonu. Kapsam yalnızca KTÜ kampüsü (9 Kasım kararı). Kampüs sınırı, koordinatlar ve eşikler koda gömülmez; ayar veya seed dosyasında durur.
 1. dönem prototip akışları (2 Ocak 2027): girişsiz harita ve 4 tür nokta, nokta detayı, e-posta girişi, fotoğraflı nokta ekleme, hareket kısıtlı profil için dış rota + yazılı adım listesi, engel türü seçimi, i18n.
 
 ## 2. Sistem şeması

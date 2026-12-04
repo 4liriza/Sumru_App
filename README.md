@@ -1,6 +1,6 @@
 # Sumru
 
-Engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs ve şehir navigasyonu. Mobil uygulama (iOS + Android), Pilot bölge: KTÜ kampüsü. Sistem kuruma bağımsız ve çok bölgeli tasarlanır.
+Engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs navigasyonu. Mobil uygulama (iOS + Android). Kapsam: yalnızca KTÜ kampüsü. Kampüs sınırı, koordinatlar ve eşikler koda gömülmez; ayar veya seed dosyasında durur.
 
 Bu bir bitirme projesidir (TÜBİTAK 2209-A başvurusu ile birlikte yürütülür). Web sürümü yoktur.
 
