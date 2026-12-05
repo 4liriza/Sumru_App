@@ -3,7 +3,7 @@
 Kapsam: yalnızca `mobile/`. Supabase şeması/RLS (Ali) ve rotalama/pgRouting (Burak) bu belgede yalnızca arayüz sözleşmesi olarak yer alır; içeriklerine karar verilmez. Kaynaklar: CLAUDE.md, Trello [Cem] kartları. Bilinmeyen kısım için tahmin yazılmaz, "KARAR BEKLİYOR" yazılır.
 
 ## 1. Genel bakış
-Sumru: engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs/şehir navigasyonu. Pilot KTÜ; sistem çok bölgeli, kuruma bağımsız.
+Sumru: engelli bireyler (yürüme, görme, işitme, zihinsel) için erişilebilir kampüs navigasyonu. Kapsam yalnızca KTÜ kampüsü (9 Kasım kararı). Kampüs sınırı, koordinatlar ve eşikler koda gömülmez; ayar veya seed dosyasında durur.
 1. dönem prototip akışları (2 Ocak 2027): girişsiz harita ve 4 tür nokta, nokta detayı, e-posta girişi, fotoğraflı nokta ekleme, hareket kısıtlı profil için dış rota + yazılı adım listesi, engel türü seçimi, i18n.
 
 ## 2. Sistem şeması
@@ -22,7 +22,14 @@ Mobil uygulama (Expo/React Native) -> Supabase (Auth, PostgREST/RPC, Storage; Po
 | Backend | Supabase (Ali) | CLAUDE.md |
 
 ## 4. Klasör yapısı ve katmanlar
-KARAR BEKLİYOR: iç düzen (Expo Router `app/`, `src/` altında bileşen/servis/store ayrımı) T-22 sırasında önerilecek, Cem onaylayacak.
+Mevcut düzen (T-22 sonrası, katmanlar gerektikçe eklenir; Cem'in onayı bekleniyor, katmanları şimdi tanımlama seçeneği açık):
+- `src/app/` Expo Router rotaları (`_layout.tsx`, `index.tsx`)
+- `src/components/map/` tek harita sarmalayıcı (`SumruMap`, kendi tipleri); `react-native-maps`'e yalnızca burası dokunur (ESLint `no-restricted-imports`)
+- `src/config/` ayar dosyaları (`default-region.ts` KTÜ başlangıç bölgesi, ileride bölge verisinden; `maps.ts`)
+- `src/location/` ön plan konum izni hook'u
+- `src/i18n/` i18next başlatma + `locales/tr.json`
+- `src/spike/` örnek/sahte veri, T-51'de silinecek
+- `src/__tests__/`, `src/test/setup.ts` testler ve kurulum
 Sabit kural: harita çağrıları yalnızca harita sarmalayıcı bileşeninden geçer.
 
 ## 5. Veri modeli
@@ -56,6 +63,8 @@ E-posta + şifre (Supabase Auth); harita girişsiz açılır. Oturum belirteci e
 | 2026-11-04 | CI/CD: GitHub Actions | T-22 ile uyumlu | Yok | Cem |
 | 2026-11-04 | Görev kimliği = Trello kart numarası (T-22 vb.) | Trello ile bire bir izlenebilirlik | T-001 sıralı numara | Cem (öneriyi kabul etti) |
 | 2026-11-04 | Test çatısı: jest-expo + @testing-library/react-native; paket yöneticisi: npm | Expo varsayılanı, RN bileşen testine uygun | pnpm; çatısız bırakmak | Cem |
+| 2026-11-29 | T-22: Expo SDK 58, `app.config.ts`, uygulama kimliği `com.sumru.app` (varsayım; Cem itiraz etmedi), harita anahtarları react-native-maps eklentisine ortam değişkeninden verilir, `react-dom` override 19.3.0 | Expo/SDK uyumu; Google altlığı için anahtar bağlama | Eski `ios.config`/`android.config` (anahtarı bağlamıyordu) | Tech Lead, ajan bulgusuyla |
+| 2026-11-29 | Harita sağlayıcısı yalnızca anahtar varken Google'a zorlanır; anahtarsız iOS Apple Maps'e düşebilir (yalnızca geliştirme) | Anahtarsız zorlamak native hata verir | Her zaman Google | Tech Lead, reviewer bulgusuyla |
 | 2026-11-04 | GitHub kapsamı: kod + CLAUDE.md + mobile/ + .github/; Dokumanlar/ ve PO not defteri ignore | Kişisel/iç belgeler repoya girmez | Belgeler de girsin | Cem |
 
 ## 11. Açık sorular
