@@ -11,7 +11,7 @@ const googleMapsApiKeyAndroid = process.env.GOOGLE_MAPS_API_KEY_ANDROID ?? '';
 const config: ExpoConfig = {
   name: 'Sumru',
   slug: 'sumru',
-  owner: 'cemonat',
+  owner: 'cemonats-team',
   version: '1.0.0',
   scheme: 'sumru',
   orientation: 'portrait',
