@@ -11,6 +11,7 @@ const googleMapsApiKeyAndroid = process.env.GOOGLE_MAPS_API_KEY_ANDROID ?? '';
 const config: ExpoConfig = {
   name: 'Sumru',
   slug: 'sumru',
+  owner: 'cemonat',
   version: '1.0.0',
   scheme: 'sumru',
   orientation: 'portrait',
@@ -64,6 +65,8 @@ const config: ExpoConfig = {
       ios: googleMapsApiKeyIos !== '',
       android: googleMapsApiKeyAndroid !== '',
     },
+    // EAS proje kimliği; gizli değil.
+    eas: { projectId: '8e7cc0ab-1415-41e6-97e4-d6132dd306d6' },
   },
   experiments: {
     typedRoutes: true,
