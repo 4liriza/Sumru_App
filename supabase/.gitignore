@@ -1,0 +1,5 @@
+# Supabase CLI gecici ve yerel baglanti dosyalari
+.temp/
+.branches/
+.env
+.env.local

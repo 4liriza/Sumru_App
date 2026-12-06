@@ -69,15 +69,15 @@
           <mxGeometry x="0" y="118" width="320" height="22" as="geometry"/>
         </mxCell>
         <mxCell id="pub_verifications" value="public.verifications" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=3;fillColor=#1D4ED8;strokeColor=#1D4ED8;fontColor=#FFFFFF;fontSize=12;" vertex="1" parent="grp_public">
-          <mxGeometry x="75" y="520" width="320" height="140" as="geometry"/>
+          <mxGeometry x="75" y="520" width="320" height="162" as="geometry"/>
         </mxCell>
         <mxCell id="pub_verifications_c0" value="&lt;b&gt;&lt;font color=&quot;#D97706&quot;&gt;[PK]&lt;/font&gt;&lt;/b&gt; &lt;b&gt;id&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;uuid&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
           <mxGeometry x="0" y="30" width="320" height="22" as="geometry"/>
         </mxCell>
-        <mxCell id="pub_verifications_c1" value="&lt;b&gt;&lt;font color=&quot;#2563EB&quot;&gt;[FK]&lt;/font&gt;&lt;/b&gt; &lt;b&gt;point_id&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;uuid&lt;/font&gt; &lt;font color=&quot;#94A3B8&quot;&gt;&lt;i&gt;(NN, UQ)&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#F8FAFC;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
+        <mxCell id="pub_verifications_c1" value="&lt;b&gt;&lt;font color=&quot;#2563EB&quot;&gt;[FK]&lt;/font&gt;&lt;/b&gt; &lt;b&gt;point_id&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;uuid&lt;/font&gt; &lt;font color=&quot;#94A3B8&quot;&gt;&lt;i&gt;(NN)&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#F8FAFC;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
           <mxGeometry x="0" y="52" width="320" height="22" as="geometry"/>
         </mxCell>
-        <mxCell id="pub_verifications_c2" value="&lt;b&gt;&lt;font color=&quot;#2563EB&quot;&gt;[FK]&lt;/font&gt;&lt;/b&gt; &lt;b&gt;user_id&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;uuid&lt;/font&gt; &lt;font color=&quot;#94A3B8&quot;&gt;&lt;i&gt;(NN, UQ)&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
+        <mxCell id="pub_verifications_c2" value="&lt;b&gt;&lt;font color=&quot;#2563EB&quot;&gt;[FK]&lt;/font&gt;&lt;/b&gt; &lt;b&gt;user_id&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;uuid&lt;/font&gt; &lt;font color=&quot;#94A3B8&quot;&gt;&lt;i&gt;(NN)&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
           <mxGeometry x="0" y="74" width="320" height="22" as="geometry"/>
         </mxCell>
         <mxCell id="pub_verifications_c3" value="&lt;b&gt;&lt;font color=&quot;#475569&quot;&gt;[NN]&lt;/font&gt;&lt;/b&gt; &lt;b&gt;vote&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;text&lt;/font&gt; &lt;font color=&quot;#94A3B8&quot;&gt;&lt;i&gt;(approve | reject)&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#F8FAFC;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
@@ -85,6 +85,9 @@
         </mxCell>
         <mxCell id="pub_verifications_c4" value="&lt;b&gt;&lt;font color=&quot;#475569&quot;&gt;[NN]&lt;/font&gt;&lt;/b&gt; &lt;b&gt;created_at&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;timestamptz&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#FFFFFF;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
           <mxGeometry x="0" y="118" width="320" height="22" as="geometry"/>
+        </mxCell>
+        <mxCell id="pub_verifications_c5" value="&lt;b&gt;&lt;font color=&quot;#0D9488&quot;&gt;[UQ]&lt;/font&gt;&lt;/b&gt; &lt;font color=&quot;#334155&quot;&gt;&lt;i&gt;UNIQUE (point_id, user_id)&lt;/i&gt;&lt;/font&gt;" style="text;strokeColor=#E2E8F0;fillColor=#F1F5F9;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#0F172A;" vertex="1" parent="pub_verifications">
+          <mxGeometry x="0" y="140" width="320" height="22" as="geometry"/>
         </mxCell>
         <mxCell id="pub_pois" value="public.pois" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=3;fillColor=#1D4ED8;strokeColor=#1D4ED8;fontColor=#FFFFFF;fontSize=12;" vertex="1" parent="grp_public">
           <mxGeometry x="75" y="790" width="320" height="228" as="geometry"/>
@@ -404,7 +407,7 @@
         <mxCell id="e_ver_prof" value="user_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#1D4ED8;strokeWidth=1.6;startArrow=ERzeroToMany;startFill=0;endArrow=ERmandOne;endFill=0;fontSize=10;fontColor=#334155;labelBackgroundColor=default;" edge="1" parent="1" source="pub_verifications" target="pub_profiles">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="85" y="885"/>
+              <mxPoint x="85" y="896"/>
               <mxPoint x="85" y="440"/>
             </Array>
           </mxGeometry>
@@ -428,7 +431,7 @@
         <mxCell id="e_ver_pts" value="point_id" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.8;entryDx=0;entryDy=0;strokeColor=#1D4ED8;strokeWidth=1.6;startArrow=ERzeroToMany;startFill=0;endArrow=ERmandOne;endFill=0;fontSize=10;fontColor=#334155;labelBackgroundColor=default;" edge="1" parent="1" source="pub_verifications" target="pub_points">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="510" y="885"/>
+              <mxPoint x="510" y="896"/>
               <mxPoint x="510" y="823"/>
             </Array>
           </mxGeometry>
