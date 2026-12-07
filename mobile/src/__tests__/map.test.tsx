@@ -61,6 +61,24 @@ describe('SumruMap', () => {
     expect(screen.getByText(tr.map.noKey).props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
   });
 
+  it('mapPadding verilmezse sıfır dolgu, verilirse yalnızca verilen kenarları iletir', async () => {
+    const { rerender } = await render(<SumruMap accessibilityLabel="harita" />);
+    expect(screen.getByTestId('mock-map-view').props.mapPadding).toEqual({
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    });
+
+    await rerender(<SumruMap accessibilityLabel="harita" mapPadding={{ top: 120 }} />);
+    expect(screen.getByTestId('mock-map-view').props.mapPadding).toEqual({
+      top: 120,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    });
+  });
+
   it('tek noktalı çizgiyi çizmez', async () => {
     await render(<SumruMap accessibilityLabel="harita" polyline={[SAMPLE_ROUTE[0]]} />);
 

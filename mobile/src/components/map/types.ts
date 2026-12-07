@@ -11,6 +11,13 @@ export interface MapRegion extends MapCoordinate {
   longitudeDelta: number;
 }
 
+export interface MapEdgePadding {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export interface MapMarkerData {
   id: string;
   coordinate: MapCoordinate;
@@ -32,6 +39,11 @@ export interface SumruMapProps {
   /** Rota çizgisi koordinatları (en az 2 nokta ise çizilir). */
   polyline?: readonly MapCoordinate[];
   markers?: readonly MapMarkerData[];
+  /**
+   * Harita denetimlerinin (ör. konum düğmesi) kaplanmaması için kenar dolgusu (pt). Üstte duran
+   * kartların yüksekliği buradan verilir; verilmeyen kenar 0 kabul edilir.
+   */
+  mapPadding?: Partial<MapEdgePadding>;
   /** Yalnızca konum izni verilmişse true yapılmalıdır. */
   showsUserLocation?: boolean;
   /** Kullanıcı haritayı kaydırmayı/yakınlaştırmayı bitirdiğinde çağrılır. */

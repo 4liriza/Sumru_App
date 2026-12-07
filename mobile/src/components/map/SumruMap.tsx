@@ -22,6 +22,7 @@ function SumruMapComponent({
   polyline,
   markers,
   showsUserLocation = false,
+  mapPadding,
   onRegionChange,
   testID,
 }: SumruMapProps) {
@@ -50,6 +51,16 @@ function SumruMapComponent({
         ? polyline.map((c) => ({ latitude: c.latitude, longitude: c.longitude }))
         : null,
     [polyline],
+  );
+
+  const nativeMapPadding = useMemo(
+    () => ({
+      top: mapPadding?.top ?? 0,
+      right: mapPadding?.right ?? 0,
+      bottom: mapPadding?.bottom ?? 0,
+      left: mapPadding?.left ?? 0,
+    }),
+    [mapPadding?.top, mapPadding?.right, mapPadding?.bottom, mapPadding?.left],
   );
 
   const markerElements = useMemo(
@@ -108,6 +119,7 @@ function SumruMapComponent({
         provider={googleConfigured ? PROVIDER_GOOGLE : undefined}
         initialRegion={initialRegion}
         showsUserLocation={showsUserLocation}
+        mapPadding={nativeMapPadding}
         toolbarEnabled={false}
         onRegionChangeComplete={handleRegionChangeComplete}
       >

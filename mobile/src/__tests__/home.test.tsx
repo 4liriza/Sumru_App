@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { AccessibilityInfo, Platform } from 'react-native';
 
@@ -111,6 +111,29 @@ describe('HomeScreen', () => {
     const scroll = findNode(screen.toJSON(), (n) => n.props.persistentScrollbar === true);
     expect(scroll).not.toBeNull();
     expect(scroll?.props.pointerEvents).toBe('box-none');
+  });
+
+  it('üst kaplamanın yüksekliğini haritanın üst dolgusu (mapPadding) olarak geçirir', async () => {
+    await render(<HomeScreen />);
+    expect(screen.getByTestId('mock-map-view').props.mapPadding.top).toBe(0);
+
+    const overlay = findNode(
+      screen.toJSON(),
+      (n) => n.props.pointerEvents === 'box-none' && typeof n.props.onLayout === 'function',
+    );
+    expect(overlay).not.toBeNull();
+    await act(async () => {
+      (overlay?.props.onLayout as (e: unknown) => void)({
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 237 } },
+      });
+    });
+
+    expect(screen.getByTestId('mock-map-view').props.mapPadding).toEqual({
+      top: 237,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    });
   });
 
   it('gövde metinleri en az 2.0 yazı ölçeğine izin verir; başlık 1.3 kalır', async () => {

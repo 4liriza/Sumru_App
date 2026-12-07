@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -6,6 +6,7 @@ import {
   type ScrollViewInstance,
   StyleSheet,
   Platform,
+  type LayoutChangeEvent,
   Text,
   useWindowDimensions,
   View,
@@ -38,6 +39,15 @@ export default function HomeScreen() {
   const message = messageKey ? t(messageKey) : null;
   const scrollRef = useRef<ScrollViewInstance>(null);
 
+  // Üst kartların kapladığı yükseklik kadar harita dolgusu: Google'ın konum düğmesi durum
+  // çubuğunun ve kartların altına, görünür ve erişilebilir alana iner.
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  const handleOverlayLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = e.nativeEvent.layout.height;
+    setOverlayHeight((prev) => (prev === next ? prev : next));
+  }, []);
+  const mapPadding = useMemo(() => ({ top: overlayHeight }), [overlayHeight]);
+
   // Tek duyuru kanalı: iOS'ta announceForAccessibility; Android'de aşağıdaki canlı bölge.
   // Metin ayrıca ekranda görünür (hiçbir bilgi yalnızca sesle verilmez).
   useEffect(() => {
@@ -50,7 +60,10 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       {/* Okuma sırası: önce durum, sonra başlık, sonra harita. Görsel üstte kalması için zIndex/elevation. */}
-      <SafeAreaView edges={['top']} style={styles.overlay} pointerEvents="box-none">
+      <SafeAreaView edges={['top']} style={styles.overlay}
+        pointerEvents="box-none"
+        onLayout={handleOverlayLayout}
+      >
         <ScrollView
           ref={scrollRef}
           pointerEvents="box-none"
@@ -89,6 +102,7 @@ export default function HomeScreen() {
         accessibilityLabel={t('home.mapLabel')}
         polyline={SAMPLE_ROUTE}
         showsUserLocation={locationStatus === 'granted'}
+        mapPadding={mapPadding}
       />
     </View>
   );
