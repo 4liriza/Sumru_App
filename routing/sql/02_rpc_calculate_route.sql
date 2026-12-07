@@ -10,6 +10,7 @@ CREATE OR REPLACE FUNCTION routing._highway_label_tr(p_hw TEXT)
 RETURNS TEXT
 LANGUAGE sql
 IMMUTABLE
+SET search_path = ''
 AS $$
   SELECT CASE COALESCE(LOWER(p_hw), 'footway')
     WHEN 'footway'       THEN 'yaya yolu'
@@ -52,6 +53,7 @@ CREATE OR REPLACE FUNCTION routing._classify_turn(
 )
 LANGUAGE plpgsql
 IMMUTABLE
+SET search_path = ''
 AS $$
 BEGIN
   IF ABS(p_angle) < 25 THEN

@@ -88,6 +88,8 @@ CREATE INDEX IF NOT EXISTS idx_outdoor_edges_geom ON routing.outdoor_edges USING
 CREATE INDEX IF NOT EXISTS idx_outdoor_edges_src ON routing.outdoor_edges (campus_id, source);
 CREATE INDEX IF NOT EXISTS idx_outdoor_edges_tgt ON routing.outdoor_edges (campus_id, target);
 CREATE INDEX IF NOT EXISTS idx_outdoor_edges_wc ON routing.outdoor_edges (campus_id) WHERE wheelchair_cost > 0;
+CREATE INDEX IF NOT EXISTS idx_outdoor_edges_acc_pt
+  ON routing.outdoor_edges (accessibility_point_id) WHERE accessibility_point_id IS NOT NULL;
 
 -- 5. Kampüs Graf Özeti (ana bağlı bileşen ID'leri — public.campuses tablosunu değiştirmez)
 CREATE TABLE IF NOT EXISTS routing.campus_graph_meta (
