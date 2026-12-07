@@ -24,8 +24,9 @@ python scripts/import_to_pgrouting.py --local-dev
 # 3. RPC doğrulaması (`anon` rolü, desteklenmeyen profil hatası, H1 merdivenli/merdivensiz kıyaslama)
 python scripts/route_query.py --campus-slug ktu-kanuni --verify-all
 
-# 4. SQL test paketi
-psql -d sumru_local -U postgres -v ON_ERROR_STOP=1 -f tests/routing_rpc.test.sql
+# 4. SQL test paketi (Ali'nin rls_policies.test.sql dosyasının yanında)
+psql -d sumru_local -U postgres -v ON_ERROR_STOP=1 -f ../supabase/tests/rls_policies.test.sql
+psql -d sumru_local -U postgres -v ON_ERROR_STOP=1 -f ../supabase/tests/routing_rpc.test.sql
 
 # 5. İsteğe bağlı: tarayıcı önizleme haritası oluştur (poligondan dinamik merkezli)
 python scripts/build_preview_map.py --campus-slug ktu-kanuni
@@ -50,6 +51,9 @@ python routing/scripts/import_to_pgrouting.py \
 * **`public.calculate_route_between_buildings(p_campus_slug, p_start_building_code, p_end_building_code, p_profile DEFAULT 'hareket_kisitli')`**
 * **Yetki:** `SECURITY DEFINER`, `GRANT EXECUTE ... TO anon, authenticated`.
 * **Profiller:** `'hareket_kisitli'` (varsayılan, `is_stairs = TRUE` ve geçilemez kenarları dışlar) ve `'standart'` (H1 kıyaslama). Diğer profiller (ör. `'gorme_engelli'`) için açık `SQLSTATE 22023` hatası döner.
+* **Doğrulamalar:** Boş/geçersiz koordinatlar, `public.campuses.boundary` dışındaki konumlar veya en yakın yaya ağı düğümüne `> 100 m` uzak noktalar `SQLSTATE 22023` döner. Başlangıç ve bitiş aynı düğüme düşerse hata yerine 0 m varış (`already_at_destination: true`) yanıtı döner.
+* **i18n uyumu:** Her adım yapılandırılmış alanlar (`turn`, `highway_key`, `road_name`, `distance_m`, `is_steps`, `instruction_key`, `instruction_params`) içerir; mobil uygulama metni kendi i18n dosyasından kurar, `instruction` alanı Türkçe yedek metindir.
+* **H1 Kıyaslama Ölçütü (`KTU-REK` → `KTU-EEMBM`):** `standart` = **723,4 m** (2 merdiven, 17 adım) vs. `hareket_kisitli` = **844,6 m** (0 merdiven, 8 adım).
 
 ## 4. Belgeler
 * Motor seçimi (Trabzon ölçeği + yeni kampüs kolaylığı): [docs/MOTOR_KARARI.md](docs/MOTOR_KARARI.md)

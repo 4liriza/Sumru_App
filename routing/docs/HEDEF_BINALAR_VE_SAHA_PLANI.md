@@ -73,4 +73,9 @@ Bu belge **T-16** kartı kapsamında seçilen **5 odak binayı**, her binanın *
   | `gorme_engelli` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
   | `isitme_engelli` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
   | `basit_mod` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
-* **Çıktı (`JSONB`):** `campus_slug`, `profile`, `voice_guidance: false`, `summary`, `written_steps` (`step_no`, `turn`, `instruction`, `distance_m`, `highway`, `road_name`, `is_steps`, `location: {latitude, longitude}`), `polyline` (`[{latitude, longitude}, ...]` — Cem'in `MapCoordinate` tipiyle birebir uyumlu), `geojson`.
+* **Doğrulamalar & Uç Durumlar:**
+  - Boş (`NULL`), `NaN` veya aralık dışı koordinatlar → `SQLSTATE 22023`.
+  - `public.campuses.boundary` dışındaki veya en yakın graf düğümüne `> 100 m` uzak konumlar → `SQLSTATE 22023`.
+  - Başlangıç ve hedef aynı düğüme düşerse hata yerine `already_at_destination: true`, `total_distance_m: 0` varış yanıtı döner.
+* **Çıktı (`JSONB`) & i18n Uyumu:** `campus_slug`, `profile`, `voice_guidance: false`, `already_at_destination`, `summary`, `written_steps` (`step_no`, `turn`, `instruction_key`, `instruction_params`, `distance_m`, `highway`, `highway_key`, `road_name`, `is_steps`, `location: {latitude, longitude}` + yedek Türkçe `instruction`), `polyline` (`[{latitude, longitude}, ...]` — Cem'in `MapCoordinate` tipiyle birebir uyumlu), `geojson`. Mobil istemci adım metinlerini `instruction_key` / `turn` / `distance_m` / `road_name` alanlarından kendi `i18n` dosyasıyla üretir; `instruction` yedek metin olarak kalır.
+* **Güncel H1 Ölçütü (`KTU-REK` → `KTU-EEMBM`):** `standart` **723,4 m** (2 merdiven, 17 adım) vs. `hareket_kisitli` **844,6 m** (0 merdiven, 8 adım). *(Önceki 904,8 / 967,3 m sayıları farklı nokta çiftinden geliyordu; güncel ortak ölçüt bina→bina 723,4 / 844,6 m'dir.)*

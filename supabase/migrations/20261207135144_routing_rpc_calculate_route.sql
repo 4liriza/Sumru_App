@@ -4,6 +4,11 @@
 --   arayüzüyle birebir uyumludur: [{ "latitude": ..., "longitude": ... }, ...].
 -- * `p_profile` parametrelidir: 'hareket_kisitli' (varsayılan) ve 'standart' (H1 ham rota).
 --   Desteklenmeyen diğer profiller (ör. 'gorme_engelli') için açık SQLSTATE 22023 hatası döner.
+-- * Koordinat doğrulaması: NULL/NaN/aralık dışı koordinatlar, `public.campuses.boundary`
+--   dışındaki noktalar ve en yakın graf düğümüne > 100 m uzak noktalar SQLSTATE 22023 döner.
+-- * Başlangıç ve hedef aynı düğüme düşerse hata yerine 0 m varış yanıtı döner.
+-- * i18n uyumu: her adım yapılandırılmış alanlar (`turn`, `highway`, `road_name`, `distance_m`,
+--   `is_steps`, `instruction_key`, `instruction_params`) taşır; `instruction` Türkçe yedek metindir.
 -- * Tüm dinamik sorgular doğrulanmış UUID ile PostgreSQL `format(%L)` üzerinden kurulur.
 
 CREATE OR REPLACE FUNCTION routing._highway_label_tr(p_hw TEXT)
@@ -123,7 +128,11 @@ DECLARE
   v_road_desc TEXT;
   v_warn TEXT;
   v_instr TEXT;
+  v_instr_key TEXT;
+  v_instr_params JSONB;
   v_same_road BOOLEAN;
+  v_same_start_pt JSONB;
+  v_same_end_pt JSONB;
 BEGIN
   IF p_profile = 'hareket_kisitli' THEN
     v_edge_sql := format(
@@ -147,6 +156,62 @@ BEGIN
   v_start_label := COALESCE(p_start_meta->>'name', 'Başlangıç noktası');
   v_end_label := COALESCE(p_end_meta->>'name', 'Hedef noktası');
 
+  -- Başlangıç ve hedef aynı graf düğümüne düşerse 0 metrelik temiz varış yanıtı dön
+  IF p_start_node = p_end_node THEN
+    v_same_start_pt := jsonb_build_object(
+      'latitude', (p_start_meta->>'latitude')::numeric,
+      'longitude', (p_start_meta->>'longitude')::numeric
+    );
+    v_same_end_pt := jsonb_build_object(
+      'latitude', (p_end_meta->>'latitude')::numeric,
+      'longitude', (p_end_meta->>'longitude')::numeric
+    );
+    IF v_same_start_pt = v_same_end_pt THEN
+      v_polyline := jsonb_build_array(v_same_start_pt);
+    ELSE
+      v_polyline := jsonb_build_array(v_same_start_pt, v_same_end_pt);
+    END IF;
+
+    v_steps := jsonb_build_array(jsonb_build_object(
+      'step_no', 1,
+      'turn', 'arrive',
+      'instruction_key', 'route.step.already_at_destination',
+      'instruction_params', jsonb_build_object(
+        'destination', v_end_label
+      ),
+      'instruction', 'Zaten hedef noktasındasınız: ' || v_end_label || '.',
+      'distance_m', 0.0,
+      'highway', NULL,
+      'highway_key', NULL,
+      'road_name', NULL,
+      'is_steps', FALSE,
+      'location', v_same_end_pt
+    ));
+
+    RETURN jsonb_build_object(
+      'campus_slug', p_campus_slug,
+      'profile', p_profile,
+      'voice_guidance', FALSE,
+      'already_at_destination', TRUE,
+      'start', p_start_meta,
+      'end', p_end_meta,
+      'summary', jsonb_build_object(
+        'total_distance_m', 0.0,
+        'estimated_duration_min', 0.0,
+        'segment_count', 0,
+        'written_step_count', 1,
+        'steps_segments_count', 0,
+        'polyline_points_count', jsonb_array_length(v_polyline)
+      ),
+      'written_steps', v_steps,
+      'polyline', v_polyline,
+      'geojson', jsonb_build_object(
+        'type', 'FeatureCollection',
+        'features', '[]'::jsonb
+      )
+    );
+  END IF;
+
   FOR v_rec IN
     SELECT
       r.seq,
@@ -155,7 +220,7 @@ BEGIN
       e.source,
       e.target,
       e.road_name,
-      COALESCE(e.highway, 'footway') AS highway,
+      COALESCE(LOWER(e.highway), 'footway') AS highway,
       e.is_stairs,
       e.length_m::double precision AS length_m,
       e.geom
@@ -253,19 +318,34 @@ BEGIN
         v_warn := CASE WHEN v_grp_is_stairs THEN ' Uyarı: bu bölüm merdiven içerir.' ELSE '' END;
 
         IF v_grp_turn_code = 'start' THEN
+          v_instr_key := 'route.step.start';
           v_instr := v_start_label || ' yakınından başlayın, ' || v_road_desc || ' boyunca yaklaşık ' || ROUND(v_grp_dist)::int || ' metre ilerleyin.' || v_warn;
         ELSIF v_grp_turn_code = 'straight' THEN
+          v_instr_key := 'route.step.straight';
           v_instr := UPPER(LEFT(v_road_desc, 1)) || SUBSTRING(v_road_desc FROM 2) || ' boyunca düz ' || ROUND(v_grp_dist)::int || ' metre devam edin.' || v_warn;
         ELSE
+          v_instr_key := 'route.step.turn';
           v_instr := v_grp_turn_tr || ' ve ' || v_road_desc || ' boyunca ' || ROUND(v_grp_dist)::int || ' metre ilerleyin.' || v_warn;
         END IF;
+
+        v_instr_params := jsonb_build_object(
+          'start_label', CASE WHEN v_grp_turn_code = 'start' THEN p_start_meta->>'name' ELSE NULL END,
+          'turn', v_grp_turn_code,
+          'highway_key', v_grp_highway,
+          'road_name', v_grp_road_name,
+          'distance_m', ROUND(v_grp_dist::numeric, 1),
+          'is_steps', v_grp_is_stairs
+        );
 
         v_steps := v_steps || jsonb_build_array(jsonb_build_object(
           'step_no', v_step_no,
           'turn', v_grp_turn_code,
+          'instruction_key', v_instr_key,
+          'instruction_params', v_instr_params,
           'instruction', v_instr,
           'distance_m', ROUND(v_grp_dist::numeric, 1),
           'highway', v_grp_highway,
+          'highway_key', v_grp_highway,
           'road_name', v_grp_road_name,
           'is_steps', v_grp_is_stairs,
           'location', v_grp_loc
@@ -301,19 +381,34 @@ BEGIN
     v_warn := CASE WHEN v_grp_is_stairs THEN ' Uyarı: bu bölüm merdiven içerir.' ELSE '' END;
 
     IF v_grp_turn_code = 'start' THEN
+      v_instr_key := 'route.step.start';
       v_instr := v_start_label || ' yakınından başlayın, ' || v_road_desc || ' boyunca yaklaşık ' || ROUND(v_grp_dist)::int || ' metre ilerleyin.' || v_warn;
     ELSIF v_grp_turn_code = 'straight' THEN
+      v_instr_key := 'route.step.straight';
       v_instr := UPPER(LEFT(v_road_desc, 1)) || SUBSTRING(v_road_desc FROM 2) || ' boyunca düz ' || ROUND(v_grp_dist)::int || ' metre devam edin.' || v_warn;
     ELSE
+      v_instr_key := 'route.step.turn';
       v_instr := v_grp_turn_tr || ' ve ' || v_road_desc || ' boyunca ' || ROUND(v_grp_dist)::int || ' metre ilerleyin.' || v_warn;
     END IF;
+
+    v_instr_params := jsonb_build_object(
+      'start_label', CASE WHEN v_grp_turn_code = 'start' THEN p_start_meta->>'name' ELSE NULL END,
+      'turn', v_grp_turn_code,
+      'highway_key', v_grp_highway,
+      'road_name', v_grp_road_name,
+      'distance_m', ROUND(v_grp_dist::numeric, 1),
+      'is_steps', v_grp_is_stairs
+    );
 
     v_steps := v_steps || jsonb_build_array(jsonb_build_object(
       'step_no', v_step_no,
       'turn', v_grp_turn_code,
+      'instruction_key', v_instr_key,
+      'instruction_params', v_instr_params,
       'instruction', v_instr,
       'distance_m', ROUND(v_grp_dist::numeric, 1),
       'highway', v_grp_highway,
+      'highway_key', v_grp_highway,
       'road_name', v_grp_road_name,
       'is_steps', v_grp_is_stairs,
       'location', v_grp_loc
@@ -324,9 +419,14 @@ BEGIN
   v_steps := v_steps || jsonb_build_array(jsonb_build_object(
     'step_no', v_step_no,
     'turn', 'arrive',
+    'instruction_key', 'route.step.arrive',
+    'instruction_params', jsonb_build_object(
+      'destination', p_end_meta->>'name'
+    ),
     'instruction', 'Hedefe ulaştınız: ' || v_end_label || '.',
     'distance_m', 0.0,
     'highway', NULL,
+    'highway_key', NULL,
     'road_name', NULL,
     'is_steps', FALSE,
     'location', v_last_pt
@@ -336,6 +436,7 @@ BEGIN
     'campus_slug', p_campus_slug,
     'profile', p_profile,
     'voice_guidance', FALSE,
+    'already_at_destination', FALSE,
     'start', p_start_meta,
     'end', p_end_meta,
     'summary', jsonb_build_object(
@@ -373,13 +474,17 @@ SECURITY DEFINER
 SET search_path = routing, public, extensions, pg_temp
 AS $$
 DECLARE
+  v_max_snap_m CONSTANT DOUBLE PRECISION := 100.0;
   v_campus_id UUID;
+  v_campus_boundary extensions.geometry;
   v_main_raw BIGINT;
   v_main_wc BIGINT;
   v_start_geom extensions.geometry;
   v_end_geom extensions.geometry;
   v_start_node BIGINT;
   v_end_node BIGINT;
+  v_start_snap_m DOUBLE PRECISION;
+  v_end_snap_m DOUBLE PRECISION;
 BEGIN
   IF p_profile IS NULL OR p_profile NOT IN ('hareket_kisitli', 'standart') THEN
     RAISE EXCEPTION 'Desteklenmeyen profil: "%". Şu an desteklenen profiller: hareket_kisitli, standart.', COALESCE(p_profile, 'NULL')
@@ -387,8 +492,17 @@ BEGIN
             HINT = 'Merdivensiz engelli rotası için p_profile = ''hareket_kisitli'' gönderin.';
   END IF;
 
-  SELECT c.id, m.main_raw_component_id, m.main_wheelchair_component_id
-  INTO v_campus_id, v_main_raw, v_main_wc
+  IF p_start_lat IS NULL OR p_start_lng IS NULL OR p_end_lat IS NULL OR p_end_lng IS NULL
+     OR p_start_lat = 'NaN'::double precision OR p_start_lng = 'NaN'::double precision
+     OR p_end_lat   = 'NaN'::double precision OR p_end_lng   = 'NaN'::double precision
+     OR p_start_lat NOT BETWEEN -90.0 AND 90.0 OR p_end_lat NOT BETWEEN -90.0 AND 90.0
+     OR p_start_lng NOT BETWEEN -180.0 AND 180.0 OR p_end_lng NOT BETWEEN -180.0 AND 180.0 THEN
+    RAISE EXCEPTION 'Başlangıç ve bitiş koordinatları boş veya geçersiz aralıkta.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT c.id, c.boundary, m.main_raw_component_id, m.main_wheelchair_component_id
+  INTO v_campus_id, v_campus_boundary, v_main_raw, v_main_wc
   FROM public.campuses c
   JOIN routing.campus_graph_meta m ON m.campus_id = c.id
   WHERE c.slug = p_campus_slug;
@@ -401,22 +515,52 @@ BEGIN
   v_start_geom := extensions.ST_SetSRID(extensions.ST_MakePoint(p_start_lng, p_start_lat), 4326);
   v_end_geom := extensions.ST_SetSRID(extensions.ST_MakePoint(p_end_lng, p_end_lat), 4326);
 
+  IF NOT extensions.ST_Covers(v_campus_boundary, v_start_geom) THEN
+    RAISE EXCEPTION 'Başlangıç konumu (%, %) "%" kampüs sınırları dışında.', p_start_lat, p_start_lng, p_campus_slug
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF NOT extensions.ST_Covers(v_campus_boundary, v_end_geom) THEN
+    RAISE EXCEPTION 'Hedef konumu (%, %) "%" kampüs sınırları dışında.', p_end_lat, p_end_lng, p_campus_slug
+      USING ERRCODE = '22023';
+  END IF;
+
   IF p_profile = 'hareket_kisitli' THEN
-    SELECT id INTO v_start_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_start_geom::extensions.geography)
+    INTO v_start_node, v_start_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND wheelchair_component_id = v_main_wc
     ORDER BY geom <-> v_start_geom LIMIT 1;
 
-    SELECT id INTO v_end_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_end_geom::extensions.geography)
+    INTO v_end_node, v_end_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND wheelchair_component_id = v_main_wc
     ORDER BY geom <-> v_end_geom LIMIT 1;
   ELSE
-    SELECT id INTO v_start_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_start_geom::extensions.geography)
+    INTO v_start_node, v_start_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND raw_component_id = v_main_raw
     ORDER BY geom <-> v_start_geom LIMIT 1;
 
-    SELECT id INTO v_end_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_end_geom::extensions.geography)
+    INTO v_end_node, v_end_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND raw_component_id = v_main_raw
     ORDER BY geom <-> v_end_geom LIMIT 1;
+  END IF;
+
+  IF v_start_node IS NULL OR v_start_snap_m > v_max_snap_m THEN
+    RAISE EXCEPTION 'Başlangıç konumu en yakın yaya ağı düğümüne çok uzak (% m; sınır: % m).',
+      ROUND(COALESCE(v_start_snap_m, -1)::numeric, 1), v_max_snap_m
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF v_end_node IS NULL OR v_end_snap_m > v_max_snap_m THEN
+    RAISE EXCEPTION 'Hedef konumu en yakın yaya ağı düğümüne çok uzak (% m; sınır: % m).',
+      ROUND(COALESCE(v_end_snap_m, -1)::numeric, 1), v_max_snap_m
+      USING ERRCODE = '22023';
   END IF;
 
   RETURN routing._compute_route_json(
@@ -424,8 +568,18 @@ BEGIN
     p_campus_slug,
     v_start_node,
     v_end_node,
-    jsonb_build_object('latitude', p_start_lat, 'longitude', p_start_lng, 'node_id', v_start_node),
-    jsonb_build_object('latitude', p_end_lat, 'longitude', p_end_lng, 'node_id', v_end_node),
+    jsonb_build_object(
+      'latitude', p_start_lat,
+      'longitude', p_start_lng,
+      'node_id', v_start_node,
+      'snap_distance_m', ROUND(v_start_snap_m::numeric, 1)
+    ),
+    jsonb_build_object(
+      'latitude', p_end_lat,
+      'longitude', p_end_lng,
+      'node_id', v_end_node,
+      'snap_distance_m', ROUND(v_end_snap_m::numeric, 1)
+    ),
     p_profile
   );
 END;
@@ -446,7 +600,9 @@ SECURITY DEFINER
 SET search_path = routing, public, extensions, pg_temp
 AS $$
 DECLARE
+  v_max_snap_m CONSTANT DOUBLE PRECISION := 100.0;
   v_campus_id UUID;
+  v_campus_boundary extensions.geometry;
   v_main_raw BIGINT;
   v_main_wc BIGINT;
   v_sb RECORD;
@@ -455,14 +611,16 @@ DECLARE
   v_end_geom extensions.geometry;
   v_start_node BIGINT;
   v_end_node BIGINT;
+  v_start_snap_m DOUBLE PRECISION;
+  v_end_snap_m DOUBLE PRECISION;
 BEGIN
   IF p_profile IS NULL OR p_profile NOT IN ('hareket_kisitli', 'standart') THEN
     RAISE EXCEPTION 'Desteklenmeyen profil: "%". Şu an desteklenen profiller: hareket_kisitli, standart.', COALESCE(p_profile, 'NULL')
       USING ERRCODE = '22023';
   END IF;
 
-  SELECT c.id, m.main_raw_component_id, m.main_wheelchair_component_id
-  INTO v_campus_id, v_main_raw, v_main_wc
+  SELECT c.id, c.boundary, m.main_raw_component_id, m.main_wheelchair_component_id
+  INTO v_campus_id, v_campus_boundary, v_main_raw, v_main_wc
   FROM public.campuses c
   JOIN routing.campus_graph_meta m ON m.campus_id = c.id
   WHERE c.slug = p_campus_slug;
@@ -487,7 +645,7 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
 
-  -- Prefer accessible entrance for hareket_kisitli, main entrance for standart, fallback to building centroid
+  -- hareket_kisitli için erişilebilir girişi, standart için ana girişi tercih et
   SELECT location INTO v_start_geom
   FROM public.building_entrances
   WHERE building_id = v_sb.id
@@ -506,22 +664,42 @@ BEGIN
   LIMIT 1;
   v_end_geom := COALESCE(v_end_geom, v_eb.centroid);
 
+  IF NOT extensions.ST_Covers(v_campus_boundary, v_start_geom)
+     OR NOT extensions.ST_Covers(v_campus_boundary, v_end_geom) THEN
+    RAISE EXCEPTION 'Seçilen binalardan biri "%" kampüs sınırları dışında.', p_campus_slug
+      USING ERRCODE = '22023';
+  END IF;
+
   IF p_profile = 'hareket_kisitli' THEN
-    SELECT id INTO v_start_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_start_geom::extensions.geography)
+    INTO v_start_node, v_start_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND wheelchair_component_id = v_main_wc
     ORDER BY geom <-> v_start_geom LIMIT 1;
 
-    SELECT id INTO v_end_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_end_geom::extensions.geography)
+    INTO v_end_node, v_end_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND wheelchair_component_id = v_main_wc
     ORDER BY geom <-> v_end_geom LIMIT 1;
   ELSE
-    SELECT id INTO v_start_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_start_geom::extensions.geography)
+    INTO v_start_node, v_start_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND raw_component_id = v_main_raw
     ORDER BY geom <-> v_start_geom LIMIT 1;
 
-    SELECT id INTO v_end_node FROM routing.outdoor_nodes
+    SELECT id, extensions.ST_Distance(geom::extensions.geography, v_end_geom::extensions.geography)
+    INTO v_end_node, v_end_snap_m
+    FROM routing.outdoor_nodes
     WHERE campus_id = v_campus_id AND raw_component_id = v_main_raw
     ORDER BY geom <-> v_end_geom LIMIT 1;
+  END IF;
+
+  IF v_start_node IS NULL OR v_start_snap_m > v_max_snap_m
+     OR v_end_node IS NULL OR v_end_snap_m > v_max_snap_m THEN
+    RAISE EXCEPTION 'Bina girişi en yakın yaya ağı düğümüne çok uzak (sınır: % m).', v_max_snap_m
+      USING ERRCODE = '22023';
   END IF;
 
   RETURN routing._compute_route_json(
@@ -533,13 +711,15 @@ BEGIN
       'building_id', v_sb.id, 'code', v_sb.code, 'name', v_sb.name,
       'latitude', ROUND(extensions.ST_Y(v_start_geom)::numeric, 7),
       'longitude', ROUND(extensions.ST_X(v_start_geom)::numeric, 7),
-      'node_id', v_start_node
+      'node_id', v_start_node,
+      'snap_distance_m', ROUND(v_start_snap_m::numeric, 1)
     ),
     jsonb_build_object(
       'building_id', v_eb.id, 'code', v_eb.code, 'name', v_eb.name,
       'latitude', ROUND(extensions.ST_Y(v_end_geom)::numeric, 7),
       'longitude', ROUND(extensions.ST_X(v_end_geom)::numeric, 7),
-      'node_id', v_end_node
+      'node_id', v_end_node,
+      'snap_distance_m', ROUND(v_end_snap_m::numeric, 1)
     ),
     p_profile
   );

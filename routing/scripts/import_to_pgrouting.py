@@ -243,13 +243,22 @@ def main():
 
     if args.local_dev:
         cur.execute((SQL_DIR / "00_local_dev_bootstrap.sql").read_text(encoding="utf-8"))
-        # Apply Ali's init migration + routing migrations + seed.sql
-        cur.execute("SELECT to_regclass('public.campuses');")
-        if cur.fetchone()[0] is None:
-            cur.execute((MIGRATIONS_DIR / "20261203000000_init_schema.sql").read_text(encoding="utf-8"))
+        # Apply ALL Supabase migrations in chronological order (including Ali's RLS & hardening!)
+        migration_guards = {
+            "20261203000000_init_schema.sql": "SELECT to_regclass('public.campuses') IS NOT NULL;",
+            "20261205000000_rls_and_auth_triggers.sql": "SELECT to_regprocedure('public.is_moderator()') IS NOT NULL;",
+            "20261206000000_point_queries_storage_and_hardening.sql": "SELECT to_regprocedure('public.get_point_detail(uuid)') IS NOT NULL;",
+        }
+        for mig_path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+            guard_sql = migration_guards.get(mig_path.name)
+            if guard_sql:
+                cur.execute(guard_sql)
+                if cur.fetchone()[0]:
+                    continue
+            cur.execute("SET search_path TO public, routing, extensions;")
+            cur.execute(mig_path.read_text(encoding="utf-8"))
+            print(f"[local-dev] Applied migration: {mig_path.name}")
         cur.execute("SET search_path TO public, routing, extensions;")
-        cur.execute((MIGRATIONS_DIR / "20261207135052_routing_schema_init.sql").read_text(encoding="utf-8"))
-        cur.execute((MIGRATIONS_DIR / "20261207135144_routing_rpc_calculate_route.sql").read_text(encoding="utf-8"))
         cur.execute((SUPABASE_DIR / "seed.sql").read_text(encoding="utf-8"))
     else:
         cur.execute("SET search_path TO public, routing, extensions;")
@@ -284,9 +293,10 @@ def main():
     n_bldgs, n_ents = cur.fetchone()
     print(f"Detected {n_bldgs} buildings and {n_ents} entrances in public.buildings / public.building_entrances (from supabase/seed.sql).")
 
-    # Clear existing routing graph for this campus (idempotent per campus)
+    # Clear existing routing graph AND previous raw import runs for this campus (idempotent, prevents raw_edges bloat)
     cur.execute("DELETE FROM routing.outdoor_edges WHERE campus_id = %s;", (campus_uuid,))
     cur.execute("DELETE FROM routing.outdoor_nodes WHERE campus_id = %s;", (campus_uuid,))
+    cur.execute("DELETE FROM routing.osm_import_runs WHERE campus_id = %s;", (campus_uuid,))
 
     # 1. Record import run + raw OSM edges (ER: routing.osm_import_runs, routing.raw_edges)
     overpass_query = (ways_fc.get("metadata") or {}).get(
