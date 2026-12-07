@@ -37,7 +37,7 @@ SUPABASE_DIR = REPO_ROOT / "supabase"
 
 DEFAULT_POLYGON = ROUTING_ROOT / "config" / "ktu_kanuni_polygon.geojson"
 DEFAULT_THRESHOLDS = ROUTING_ROOT / "config" / "thresholds_ts9111.json"
-DEFAULT_FOCUS = ROUTING_ROOT / "config" / "focus_buildings_ktu_kanuni.json"
+MIGRATIONS_DIR = SUPABASE_DIR / "migrations"
 
 
 def load_dotenv(env_path: Path):
@@ -214,57 +214,13 @@ def coords_to_wkt_linestring(coords: list) -> str:
     return "LINESTRING(" + ", ".join(f"{lon} {lat}" for lon, lat in coords) + ")"
 
 
-def seed_focus_buildings(cur, campus_uuid: str, focus_path: Path):
-    if not focus_path.exists():
-        return 0
-    fb_cfg = json.loads(focus_path.read_text(encoding="utf-8"))
-    count = 0
-    for b in fb_cfg.get("focus_buildings", []):
-        cur.execute(
-            """
-            INSERT INTO public.buildings (campus_id, name, code, centroid)
-            VALUES (%s, %s, %s, extensions.ST_SetSRID(extensions.ST_MakePoint(%s, %s), 4326))
-            ON CONFLICT (code) DO UPDATE SET
-                name = EXCLUDED.name,
-                centroid = EXCLUDED.centroid,
-                updated_at = NOW()
-            RETURNING id;
-            """,
-            (campus_uuid, b["name"], b["code"], b["centroid"]["longitude"], b["centroid"]["latitude"]),
-        )
-        building_id = cur.fetchone()[0]
-        cur.execute("DELETE FROM public.building_entrances WHERE building_id = %s;", (building_id,))
-        for ent in b.get("entrances", []):
-            cur.execute(
-                """
-                INSERT INTO public.building_entrances (
-                    building_id, label, location, is_main, is_accessible, description
-                ) VALUES (
-                    %s, %s, extensions.ST_SetSRID(extensions.ST_MakePoint(%s, %s), 4326), %s, %s, %s
-                );
-                """,
-                (
-                    building_id,
-                    ent["label"],
-                    ent["longitude"],
-                    ent["latitude"],
-                    bool(ent.get("is_main", False)),
-                    bool(ent.get("is_accessible", False)),
-                    ent.get("description"),
-                ),
-            )
-        count += 1
-    return count
-
-
 def main():
     parser = argparse.ArgumentParser(description="Import OSM pedestrian network into Ali-aligned `routing` schema.")
     parser.add_argument("--polygon", type=Path, default=DEFAULT_POLYGON)
     parser.add_argument("--campus-slug", type=str, default=None)
     parser.add_argument("--thresholds", type=Path, default=DEFAULT_THRESHOLDS)
-    parser.add_argument("--focus-buildings", type=Path, default=DEFAULT_FOCUS)
     parser.add_argument("--data-dir", type=Path, default=None)
-    parser.add_argument("--local-dev", action="store_true", help="Bootstrap local Postgres with Ali's init migration + seed")
+    parser.add_argument("--local-dev", action="store_true", help="Bootstrap local Postgres with supabase/migrations + supabase/seed.sql")
     args = parser.parse_args()
 
     ring, poly_props = load_polygon_geojson(args.polygon)
@@ -287,32 +243,46 @@ def main():
 
     if args.local_dev:
         cur.execute((SQL_DIR / "00_local_dev_bootstrap.sql").read_text(encoding="utf-8"))
-        # Run Ali's actual init_schema.sql if public.campuses doesn't exist yet
+        # Apply Ali's init migration + routing migrations + seed.sql
         cur.execute("SELECT to_regclass('public.campuses');")
         if cur.fetchone()[0] is None:
-            cur.execute((SUPABASE_DIR / "migrations" / "20261203000000_init_schema.sql").read_text(encoding="utf-8"))
+            cur.execute((MIGRATIONS_DIR / "20261203000000_init_schema.sql").read_text(encoding="utf-8"))
+        cur.execute("SET search_path TO public, routing, extensions;")
+        cur.execute((MIGRATIONS_DIR / "20261207135052_routing_schema_init.sql").read_text(encoding="utf-8"))
+        cur.execute((MIGRATIONS_DIR / "20261207135144_routing_rpc_calculate_route.sql").read_text(encoding="utf-8"))
         cur.execute((SUPABASE_DIR / "seed.sql").read_text(encoding="utf-8"))
-
-    # Deploy routing schema & RPC functions
-    cur.execute("SET search_path TO public, routing, extensions;")
-    cur.execute((SQL_DIR / "01_routing_schema.sql").read_text(encoding="utf-8"))
-    cur.execute((SQL_DIR / "02_rpc_calculate_route.sql").read_text(encoding="utf-8"))
+    else:
+        cur.execute("SET search_path TO public, routing, extensions;")
+        cur.execute("SELECT to_regclass('routing.outdoor_edges');")
+        if cur.fetchone()[0] is None:
+            raise RuntimeError(
+                "routing.outdoor_edges bulunamadı. Önce `supabase/migrations/` altındaki migration'ları uygulayın."
+            )
 
     cur.execute("SELECT extensions.postgis_version(), extensions.pgr_version();")
     pgis_ver, pgr_ver = cur.fetchone()
     print(f"PostGIS (extensions): {pgis_ver} | pgRouting (extensions): {pgr_ver}")
 
-    # Lookup campus UUID from Ali's public.campuses
+    # Lookup campus UUID from Ali's public.campuses (seeded via supabase/seed.sql)
     cur.execute("SELECT id, name FROM public.campuses WHERE slug = %s;", (campus_slug,))
     row = cur.fetchone()
     if not row:
-        raise RuntimeError(f"Campus slug '{campus_slug}' not found in public.campuses.")
+        raise RuntimeError(f"Campus slug '{campus_slug}' not found in public.campuses. Run supabase/seed.sql first.")
     campus_uuid, campus_name = row
     print(f"Resolved public.campuses: slug='{campus_slug}' -> id={campus_uuid} ({campus_name})")
 
-    # Seed focus buildings into Ali's public.buildings & public.building_entrances
-    n_focus = seed_focus_buildings(cur, campus_uuid, args.focus_buildings)
-    print(f"Seeded {n_focus} focus buildings + entrances into public.buildings / public.building_entrances.")
+    # Read existing buildings/entrances seeded via supabase/seed.sql (do NOT write to public.buildings here)
+    cur.execute(
+        """
+        SELECT COUNT(DISTINCT b.id), COUNT(e.id)
+        FROM public.buildings b
+        LEFT JOIN public.building_entrances e ON e.building_id = b.id
+        WHERE b.campus_id = %s;
+        """,
+        (campus_uuid,),
+    )
+    n_bldgs, n_ents = cur.fetchone()
+    print(f"Detected {n_bldgs} buildings and {n_ents} entrances in public.buildings / public.building_entrances (from supabase/seed.sql).")
 
     # Clear existing routing graph for this campus (idempotent per campus)
     cur.execute("DELETE FROM routing.outdoor_edges WHERE campus_id = %s;", (campus_uuid,))

@@ -18,7 +18,7 @@ pip install -r requirements.txt
 # 1. Kampüs poligonundan OSM yaya ağını çek (data/ gitignored'dır)
 python scripts/fetch_osm.py --polygon config/ktu_kanuni_polygon.geojson
 
-# 2. Ali'nin supabase/migrations/20261203000000_init_schema.sql + seed.sql'i üstüne routing şemasını kur ve aktar
+# 2. supabase/migrations/ + supabase/seed.sql üstüne OSM yaya grafını aktar
 python scripts/import_to_pgrouting.py --local-dev
 
 # 3. RPC doğrulaması (`anon` rolü, desteklenmeyen profil hatası, H1 merdivenli/merdivensiz kıyaslama)
@@ -33,13 +33,16 @@ python scripts/build_preview_map.py --campus-slug ktu-kanuni
 
 ## 2. Supabase'e Taşıma
 
-`.env.example` dosyasını `routing/.env` olarak kopyalayıp Supabase `DATABASE_URL` değerini girin (`.env` git'e girmez):
+Şema, RPC fonksiyonları ve 5 odak bina + 10 giriş verisi artık doğrudan standart Supabase dosyalarındadır:
+* Migration'lar: `supabase/migrations/20261207135052_routing_schema_init.sql` ve `supabase/migrations/20261207135144_routing_rpc_calculate_route.sql`
+* Kampüs + 5 odak bina + 10 giriş seed verisi: `supabase/seed.sql`
+
+Migration ve seed uygulandıktan sonra yalnızca `routing.*` yaya grafını yüklemek için `.env.example` dosyasını `routing/.env` olarak kopyalayıp Supabase `DATABASE_URL` değerini girin (`.env` git'e girmez):
 ```bash
 python routing/scripts/import_to_pgrouting.py \
   --polygon routing/config/ktu_kanuni_polygon.geojson \
   --thresholds routing/config/thresholds_ts9111.json
 ```
-*(Ali'nin onayı sonrası `routing/sql/01_routing_schema.sql` ve `routing/sql/02_rpc_calculate_route.sql` dosyaları doğrudan `supabase/migrations/` altına taşınabilir.)*
 
 ## 3. Supabase RPC Sözleşmesi (`T-16` / `T-67`)
 

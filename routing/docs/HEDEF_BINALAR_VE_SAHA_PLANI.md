@@ -16,11 +16,16 @@ Bu belge **T-16** kartı kapsamında seçilen **5 odak binayı**, her binanın *
 
 ---
 
-## 2. Saha Ölçüm Planı (2 Gün — 18 Kritik Nokta)
+## 2. Saha Ölçüm Planı (9–11 Aralık 2026 — 2 Gün, 18 Kritik Nokta)
+
+**Takvim Özeti (Sprint 4 — 13 Aralık saha verisi tesliminden önce):**
+- **1. Gün:** **9 Aralık 2026 Çarşamba (10:00–13:00)** — Kuzey & Merkez Aksı (9 nokta)
+- **2. Gün:** **11 Aralık 2026 Cuma (10:00–13:00)** — Güney & Mühendislik / Hastane Aksı (9 nokta)
+- **Yedek Gün (Aralık yağış/hava koşulu):** **12 Aralık 2026 Cumartesi (10:00–13:00)** — Yağış nedeniyle yarım kalan ölçümlerin tamamlanması ve 13 Aralık öncesi CSV/seed doğrulaması.
 
 **Her noktada toplanacak TS 9111 verileri:** GPS koordinatı, fotoğraf, net geçiş genişliği (`cm`), eğim (`%` — telefon eğimölçer / su terazisi), bordür veya basamak yüksekliği (`cm`), rampa varlığı (`var/yok`), yüzey tipi (`asfalt/beton/parke/bozuk`).
 
-### 1. Gün — Kuzey & Merkez Aksı (Öğrenci İşleri ↔ Rektörlük ↔ Kütüphane) — 9 Nokta
+### 1. Gün — 9 Aralık 2026 Çarşamba (10:00–13:00) — Kuzey & Merkez Aksı (Öğrenci İşleri ↔ Rektörlük ↔ Kütüphane) — 9 Nokta
 1. **N01:** KTÜ A Kapısı yaya girişi (bordür & kaldırım rampası)
 2. **N02:** A Kapısı – Öğrenci İşleri yaya yolu eğim ve genişlik ölçümü
 3. **N03:** Öğrenci İşleri Daire Başkanlığı **ana girişi** (GPS, eşik/basamak)
@@ -31,7 +36,7 @@ Bu belge **T-16** kartı kapsamında seçilen **5 odak binayı**, her binanın *
 8. **N08:** Faik Ahmet Barutçu Kütüphanesi **ana girişi** (ön merdivenler)
 9. **N09:** Faik Ahmet Barutçu Kütüphanesi **erişilebilir girişi** ve Kütüphane–Rektörlük arası bağlantı
 
-### 2. Gün — Güney & Mühendislik / Hastane Aksı (Rektörlük ↔ EEM/BM ↔ Farabi Hastanesi) — 9 Nokta
+### 2. Gün — 11 Aralık 2026 Cuma (10:00–13:00) — Güney & Mühendislik / Hastane Aksı (Rektörlük ↔ EEM/BM ↔ Farabi Hastanesi) — 9 Nokta
 10. **N10:** Rektörlük – Milli Egemenlik Caddesi yaya geçidi & kaldırım rampası (H1 ana rota başlangıcı)
 11. **N11:** Milli Egemenlik Caddesi orta kesim eğim ve kaldırım genişliği (Rektörlük → Mühendislik yokuşu)
 12. **N12:** Mühendislik Dekanlık – EEM/BM arası merdivenli kestirme vs. rampalı alternatif ayrımı
@@ -60,5 +65,12 @@ Bu belge **T-16** kartı kapsamında seçilen **5 odak binayı**, her binanın *
     "p_profile": "hareket_kisitli"
   }
   ```
-* **Profil Kuralı:** `hareket_kisitli` (merdiven ve geçilemez kenarları dışlar, varsayılan) ve `standart` (H1 ham kıyaslama). Diğer profiller (ör. `gorme_engelli`) için açık `SQLSTATE 22023` hatası döner.
+* **Profil Değerleri (`T-103` Mobil Engel Türü Seçimi ile Ortak Sözleşme):**
+  | Profil Kodu (`p_profile`) | Durum | Açıklama |
+  |---|---|---|
+  | `hareket_kisitli` | **Aktif (Dönem 1 — Varsayılan)** | Merdiven ve TS 9111 geçilemez kenarları dışlar. |
+  | `standart` | **Aktif (Dönem 1 — H1 Kıyaslama)** | Ham en kısa yaya rotası (merdivenli kıyaslama dahil). |
+  | `gorme_engelli` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
+  | `isitme_engelli` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
+  | `basit_mod` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
 * **Çıktı (`JSONB`):** `campus_slug`, `profile`, `voice_guidance: false`, `summary`, `written_steps` (`step_no`, `turn`, `instruction`, `distance_m`, `highway`, `road_name`, `is_steps`, `location: {latitude, longitude}`), `polyline` (`[{latitude, longitude}, ...]` — Cem'in `MapCoordinate` tipiyle birebir uyumlu), `geojson`.
