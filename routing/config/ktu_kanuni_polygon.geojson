@@ -1,0 +1,34 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "campus_slug": "ktu-kanuni",
+        "campus_name": "KTÜ Kanuni Kampüsü",
+        "city": "Trabzon",
+        "description": "Karadeniz Teknik Üniversitesi Kanuni Kampüsü ana yaya ağı sınırı"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [39.7640, 40.9995],
+            [39.7640, 40.9972],
+            [39.7652, 40.9958],
+            [39.7666, 40.9942],
+            [39.7682, 40.9918],
+            [39.7712, 40.9912],
+            [39.7770, 40.9913],
+            [39.7779, 40.9927],
+            [39.7775, 40.9958],
+            [39.7756, 40.9976],
+            [39.7732, 40.9992],
+            [39.7688, 40.9997],
+            [39.7640, 40.9995]
+          ]
+        ]
+      }
+    }
+  ]
+}

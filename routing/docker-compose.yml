@@ -1,0 +1,18 @@
+# YALNIZCA YEREL GELİŞTİRME İÇİNDİR (Supabase bilgileri .env dosyasında tutulur)
+
+services:
+  db:
+    image: pgrouting/pgrouting:16-3.4-3.6
+    container_name: sumru_routing_local_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sumru_local
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - sumru_routing_pgdata:/var/lib/postgresql/data
+
+volumes:
+  sumru_routing_pgdata:
