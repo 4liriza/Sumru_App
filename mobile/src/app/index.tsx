@@ -65,6 +65,7 @@ export default function HomeScreen() {
         edges={['top']}
         style={styles.overlay}
         pointerEvents="box-none"
+        testID="home-overlay"
         onLayout={handleOverlayLayout}
       >
         <ScrollView

@@ -113,26 +113,47 @@ describe('HomeScreen', () => {
     expect(scroll?.props.pointerEvents).toBe('box-none');
   });
 
-  it('üst kaplamanın yüksekliğini haritanın üst dolgusu (mapPadding) olarak geçirir', async () => {
-    await render(<HomeScreen />);
-    expect(screen.getByTestId('mock-map-view').props.mapPadding.top).toBe(0);
-
-    const overlay = findNode(
-      screen.toJSON(),
-      (n) => n.props.pointerEvents === 'box-none' && typeof n.props.onLayout === 'function',
-    );
-    expect(overlay).not.toBeNull();
-    await act(async () => {
-      (overlay?.props.onLayout as (e: unknown) => void)({
-        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 237 } },
+  describe('üst dolgu (mapPadding)', () => {
+    const layout = (height: number) => ({
+      nativeEvent: { layout: { x: 0, y: 0, width: 400, height } },
+    });
+    const fireLayout = async (height: number) => {
+      const overlay = screen.getByTestId('home-overlay');
+      await act(async () => {
+        (overlay.props.onLayout as (e: unknown) => void)(layout(height));
       });
+    };
+    const mapPadding = () => screen.getByTestId('mock-map-view').props.mapPadding;
+
+    it('üst kaplamanın yüksekliğini haritanın üst dolgusu olarak geçirir', async () => {
+      await render(<HomeScreen />);
+      expect(mapPadding().top).toBe(0);
+
+      await fireLayout(237);
+
+      expect(mapPadding()).toEqual({ top: 237, right: 0, bottom: 0, left: 0 });
     });
 
-    expect(screen.getByTestId('mock-map-view').props.mapPadding).toEqual({
-      top: 237,
-      right: 0,
-      bottom: 0,
-      left: 0,
+    it('kaplama yüksekliği değişince (mesaj kartı açılıp kapanınca) dolgu güncellenir', async () => {
+      getPermission.mockResolvedValue(response(false, 'denied', false));
+      await render(<HomeScreen />);
+      await screen.findByText(tr.map.location.denied);
+
+      await fireLayout(300); // mesaj kartı açık
+      expect(mapPadding().top).toBe(300);
+
+      await fireLayout(237); // mesaj kartı kapalı
+      expect(mapPadding().top).toBe(237);
+    });
+
+    it('aynı yükseklikle ikinci onLayout dolgu nesnesinin kimliğini değiştirmez', async () => {
+      await render(<HomeScreen />);
+      await fireLayout(237);
+      const first = mapPadding();
+
+      await fireLayout(237);
+
+      expect(mapPadding()).toBe(first);
     });
   });
 
