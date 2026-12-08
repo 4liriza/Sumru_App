@@ -59,8 +59,11 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Okuma sırası: önce durum, sonra başlık, sonra harita. Görsel üstte kalması için zIndex/elevation. */}
-      <SafeAreaView edges={['top']} style={styles.overlay}
+      {/* zIndex yalnızca kartları görsel olarak haritanın üstünde tutar; Android okuma sırasını
+          değiştirmez (geometrik sıralanır, bkz. tech-debt.md TD-11). */}
+      <SafeAreaView
+        edges={['top']}
+        style={styles.overlay}
         pointerEvents="box-none"
         onLayout={handleOverlayLayout}
       >
