@@ -103,16 +103,43 @@ def parse_width_cm(raw: str | None) -> float | None:
     return val * 100.0 if val < 20 else val
 
 
-def parse_incline_percent(raw: str | None) -> float | None:
+def parse_incline_percent(raw: str | None, cfg: dict | None = None) -> float | None:
+    """Parse signed OSM incline tag (+ = uphill in way direction, - = downhill)."""
     if not raw:
         return None
     s = str(raw).strip().lower().replace(",", ".")
-    m = re.search(r"(-?\d+(?:\.\d+)?)\s*%", s)
+    sdm = (cfg or {}).get("slope_direction_multipliers", {})
+    qual_pct = float(sdm.get("qualitative_incline_percent", 6.0))
+    if s in ("up", "steep"):
+        return qual_pct
+    if s == "down":
+        return -qual_pct
+    if s in ("0", "0%", "flat", "level", "no"):
+        return 0.0
+    m = re.search(r"([+-]?\d+(?:\.\d+)?)\s*%", s)
     if m:
-        return abs(float(m.group(1)))
-    m_deg = re.search(r"(-?\d+(?:\.\d+)?)\s*(?:°|deg)", s)
+        return round(float(m.group(1)), 2)
+    m_deg = re.search(r"([+-]?\d+(?:\.\d+)?)\s*(?:°|deg)", s)
     if m_deg:
-        return abs(round(math.tan(math.radians(float(m_deg.group(1)))) * 100.0, 2))
+        deg = float(m_deg.group(1))
+        sign = -1.0 if deg < 0 else 1.0
+        return round(sign * math.tan(math.radians(abs(deg))) * 100.0, 2)
+    return None
+
+
+def parse_curb_height_cm(props: dict, cfg: dict) -> float | None:
+    """Parse curb / step height in cm from OSM kerb:height, curb:height, step:height, or kerb tags."""
+    for key in ("kerb:height", "curb:height", "step:height", "barrier:height"):
+        raw = props.get(key)
+        if raw:
+            val = parse_width_cm(raw)
+            if val is not None:
+                return round(val, 2)
+    kerb_tag = (props.get("kerb") or props.get("curb") or "").strip().lower()
+    if kerb_tag:
+        defaults = cfg.get("kerb_height_cm_defaults", {})
+        if kerb_tag in defaults:
+            return float(defaults[kerb_tag])
     return None
 
 
@@ -129,6 +156,8 @@ def parse_bool_tag(val: str | None) -> bool | None:
 
 def classify_edge(props: dict, cfg: dict):
     rt = cfg["routing_thresholds"]
+    cm = cfg["cost_multipliers"]
+    sdm = cfg.get("slope_direction_multipliers", {})
     highway = (props.get("highway") or "").lower()
     wheelchair = (props.get("wheelchair") or "").lower()
     ramp = (props.get("ramp") or props.get("ramp:wheelchair") or "").lower()
@@ -136,26 +165,74 @@ def classify_edge(props: dict, cfg: dict):
     is_stairs = highway in set(rt.get("blocked_features", ["steps", "stairs"]))
     has_ramp = ramp in ("yes", "wheelchair", "separate")
     width_cm = parse_width_cm(props.get("width"))
-    slope_pct = parse_incline_percent(props.get("incline"))
+    slope_pct = parse_incline_percent(props.get("incline"), cfg)
+    abs_slope = abs(slope_pct) if slope_pct is not None else None
+    curb_height_cm = parse_curb_height_cm(props, cfg)
+
+    step_rt = rt["step_height_cm"]
+    curb_impassable = (
+        curb_height_cm is not None
+        and curb_height_cm >= float(step_rt["impassable_min"])
+        and not has_ramp
+    )
+    curb_difficult = (
+        curb_height_cm is not None
+        and not curb_impassable
+        and curb_height_cm > float(step_rt["no_ramp_passable_max"])
+        and (not has_ramp or curb_height_cm > float(step_rt["with_ramp_passable_max"]))
+    )
 
     if is_stairs and not has_ramp:
         status = "impassable"
     elif wheelchair == "no":
         status = "impassable"
-    elif width_cm is not None and width_cm <= rt["width_cm"]["impassable_max"]:
+    elif width_cm is not None and width_cm <= float(rt["width_cm"]["impassable_max"]):
         status = "impassable"
-    elif slope_pct is not None and slope_pct >= rt["incline_percent"]["impassable_min"]:
+    elif abs_slope is not None and abs_slope >= float(rt["incline_percent"]["impassable_min"]):
+        status = "impassable"
+    elif curb_impassable:
         status = "impassable"
     elif (
         wheelchair == "limited"
-        or (width_cm is not None and width_cm < rt["width_cm"]["passable_min"])
-        or (slope_pct is not None and slope_pct > rt["incline_percent"]["passable_max"])
+        or (width_cm is not None and width_cm < float(rt["width_cm"]["passable_min"]))
+        or (abs_slope is not None and abs_slope > float(rt["incline_percent"]["passable_max"]))
+        or curb_difficult
     ):
         status = "difficult"
-    elif wheelchair == "yes" or width_cm is not None or slope_pct is not None:
+    elif (
+        wheelchair == "yes"
+        or width_cm is not None
+        or slope_pct is not None
+        or curb_height_cm is not None
+    ):
         status = "passable"
     else:
         status = "unknown"
+
+    # Compute directional wheelchair multipliers (uphill > downhill for non-zero signed slopes)
+    if status == "impassable":
+        fwd_mult = float(cm["impassable"])
+        rev_mult = float(cm["impassable"])
+    else:
+        base_mult = float(cm[status])
+        fwd_mult = base_mult
+        rev_mult = base_mult
+        if slope_pct is not None and slope_pct != 0.0:
+            is_difficult_slope = abs_slope > float(rt["incline_percent"]["passable_max"])
+            up_mult = float(
+                sdm.get("uphill_difficult", 3.0) if is_difficult_slope else sdm.get("uphill_passable", 1.15)
+            )
+            down_mult = float(
+                sdm.get("downhill_difficult", 2.0) if is_difficult_slope else sdm.get("downhill_passable", 1.0)
+            )
+            if slope_pct > 0:
+                # source -> target is uphill; target -> source is downhill
+                fwd_mult = max(base_mult, up_mult) if not is_difficult_slope else up_mult
+                rev_mult = down_mult if (status == "difficult" and not curb_difficult and not (width_cm is not None and width_cm < float(rt["width_cm"]["passable_min"]))) else max(base_mult, down_mult)
+            else:
+                # source -> target is downhill; target -> source is uphill
+                fwd_mult = down_mult if (status == "difficult" and not curb_difficult and not (width_cm is not None and width_cm < float(rt["width_cm"]["passable_min"]))) else max(base_mult, down_mult)
+                rev_mult = max(base_mult, up_mult) if not is_difficult_slope else up_mult
 
     has_tactile = parse_bool_tag(props.get("tactile_paving"))
     has_handrail = parse_bool_tag(props.get("handrail"))
@@ -166,18 +243,25 @@ def classify_edge(props: dict, cfg: dict):
         else None
     )
 
-    confidence = "med" if (width_cm is not None or slope_pct is not None or wheelchair in ("yes", "no")) else "low"
+    confidence = (
+        "med"
+        if (width_cm is not None or slope_pct is not None or curb_height_cm is not None or wheelchair in ("yes", "no"))
+        else "low"
+    )
 
     return {
         "is_stairs": is_stairs,
         "slope_pct": slope_pct,
         "width_cm": width_cm,
+        "curb_height_cm": curb_height_cm,
         "surface": props.get("surface"),
         "has_tactile_paving": has_tactile,
         "has_handrail": has_handrail,
         "is_safe_crossing": is_safe_crossing,
         "confidence_level": confidence,
         "status": status,
+        "fwd_mult": fwd_mult,
+        "rev_mult": rev_mult,
     }
 
 
@@ -349,14 +433,8 @@ def main():
     for key, (nid,) in zip(sorted_keys, inserted_ids):
         endpoint_map[key] = nid
 
-    # 3. Insert noded outdoor_edges with ER columns + TS 9111 config costs
+    # 3. Insert noded outdoor_edges with ER columns + directional TS 9111 config costs
     min_c = float(cm["min_edge_cost_m"])
-    mult = {
-        "passable": float(cm["passable"]),
-        "unknown": float(cm["unknown"]),
-        "difficult": float(cm["difficult"]),
-        "impassable": float(cm["impassable"]),
-    }
 
     edge_rows = []
     for props, coords in segments:
@@ -373,6 +451,7 @@ def main():
             c_info["is_stairs"],
             c_info["slope_pct"],
             c_info["width_cm"],
+            c_info["curb_height_cm"],
             c_info["surface"],
             c_info["has_tactile_paving"],
             c_info["has_handrail"],
@@ -382,7 +461,8 @@ def main():
             props.get("osm_id"),
             props.get("name"),
             props.get("highway"),
-            c_info["status"],
+            c_info["fwd_mult"],
+            c_info["rev_mult"],
         ))
 
     execute_values(
@@ -390,7 +470,7 @@ def main():
         """
         INSERT INTO routing.outdoor_edges (
             campus_id, source, target, geom, length_m,
-            is_stairs, slope_pct, width_cm, surface,
+            is_stairs, slope_pct, width_cm, curb_height_cm, surface,
             has_tactile_paving, has_handrail, is_safe_crossing,
             source_type, confidence_level,
             osm_id, road_name, highway,
@@ -398,47 +478,32 @@ def main():
         )
         SELECT
             v.campus_id, v.source, v.target, v.geom, v.len_m,
-            v.is_stairs, v.slope_pct, v.width_cm, v.surface,
+            v.is_stairs, v.slope_pct, v.width_cm, v.curb_height_cm, v.surface,
             v.has_tactile_paving, v.has_handrail, v.is_safe_crossing,
             v.source_type, v.confidence_level,
             v.osm_id, v.road_name, v.highway,
             GREATEST(v.len_m::double precision, %s),
             GREATEST(v.len_m::double precision, %s),
-            CASE v.status
-                WHEN 'impassable' THEN %s
-                WHEN 'difficult'  THEN GREATEST(v.len_m::double precision, %s) * %s
-                WHEN 'passable'   THEN GREATEST(v.len_m::double precision, %s) * %s
-                ELSE GREATEST(v.len_m::double precision, %s) * %s
-            END,
-            CASE v.status
-                WHEN 'impassable' THEN %s
-                WHEN 'difficult'  THEN GREATEST(v.len_m::double precision, %s) * %s
-                WHEN 'passable'   THEN GREATEST(v.len_m::double precision, %s) * %s
-                ELSE GREATEST(v.len_m::double precision, %s) * %s
-            END
+            CASE WHEN v.fwd_mult < 0 THEN v.fwd_mult ELSE GREATEST(v.len_m::double precision, %s) * v.fwd_mult END,
+            CASE WHEN v.rev_mult < 0 THEN v.rev_mult ELSE GREATEST(v.len_m::double precision, %s) * v.rev_mult END
         FROM (
             SELECT
                 campus_id, source, target,
                 extensions.ST_GeomFromText(wkt, 4326) AS geom,
                 ROUND(extensions.ST_Length(extensions.ST_GeomFromText(wkt, 4326)::extensions.geography)::numeric, 2) AS len_m,
-                is_stairs, slope_pct, width_cm, surface,
+                is_stairs, slope_pct, width_cm, curb_height_cm, surface,
                 has_tactile_paving, has_handrail, is_safe_crossing,
-                source_type, confidence_level, osm_id, road_name, highway, status
+                source_type, confidence_level, osm_id, road_name, highway, fwd_mult, rev_mult
             FROM (VALUES %s) AS t(
                 campus_id, source, target, wkt,
-                is_stairs, slope_pct, width_cm, surface,
+                is_stairs, slope_pct, width_cm, curb_height_cm, surface,
                 has_tactile_paving, has_handrail, is_safe_crossing,
-                source_type, confidence_level, osm_id, road_name, highway, status
+                source_type, confidence_level, osm_id, road_name, highway, fwd_mult, rev_mult
             )
         ) v
-        """ % (
-            min_c, min_c,
-            mult["impassable"], min_c, mult["difficult"], min_c, mult["passable"], min_c, mult["unknown"],
-            mult["impassable"], min_c, mult["difficult"], min_c, mult["passable"], min_c, mult["unknown"],
-            "%s",
-        ),
+        """ % (min_c, min_c, min_c, min_c, "%s"),
         edge_rows,
-        template="(%s::uuid,%s::bigint,%s::bigint,%s,%s::boolean,%s::numeric,%s::numeric,%s,%s::boolean,%s::boolean,%s::boolean,%s,%s,%s::bigint,%s,%s,%s)",
+        template="(%s::uuid,%s::bigint,%s::bigint,%s,%s::boolean,%s::numeric,%s::numeric,%s::numeric,%s,%s::boolean,%s::boolean,%s::boolean,%s,%s,%s::bigint,%s,%s,%s::double precision,%s::double precision)",
     )
 
     # 4. Connected components via parameterized format(%%L)
@@ -489,18 +554,37 @@ def main():
     wc_comps = cur.fetchall()
     main_wc = wc_comps[0][0]
 
+    rpc_cfg = cfg.get("rpc_settings", {})
+    max_snap_m = float(rpc_cfg.get("max_snap_distance_m", 100.0))
+    same_tol_m = float(rpc_cfg.get("same_location_tolerance_m", 1.0))
+    profile_speeds = rpc_cfg.get("walking_speed_m_per_min", {"hareket_kisitli": 50.0, "standart": 75.0})
+
     cur.execute(
         """
         INSERT INTO routing.campus_graph_meta (
-            campus_id, thresholds_standard, main_raw_component_id, main_wheelchair_component_id, updated_at
-        ) VALUES (%s, %s, %s, %s, NOW())
+            campus_id, thresholds_standard, main_raw_component_id, main_wheelchair_component_id,
+            max_snap_distance_m, same_location_tolerance_m, profile_speeds_m_per_min, thresholds_config, updated_at
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, NOW())
         ON CONFLICT (campus_id) DO UPDATE SET
             thresholds_standard = EXCLUDED.thresholds_standard,
             main_raw_component_id = EXCLUDED.main_raw_component_id,
             main_wheelchair_component_id = EXCLUDED.main_wheelchair_component_id,
+            max_snap_distance_m = EXCLUDED.max_snap_distance_m,
+            same_location_tolerance_m = EXCLUDED.same_location_tolerance_m,
+            profile_speeds_m_per_min = EXCLUDED.profile_speeds_m_per_min,
+            thresholds_config = EXCLUDED.thresholds_config,
             updated_at = NOW();
         """,
-        (campus_uuid, cfg.get("standard", "TS 9111"), main_raw, main_wc),
+        (
+            campus_uuid,
+            cfg.get("standard", "TS 9111"),
+            main_raw,
+            main_wc,
+            max_snap_m,
+            same_tol_m,
+            json.dumps(profile_speeds, ensure_ascii=False),
+            json.dumps(cfg, ensure_ascii=False),
+        ),
     )
 
     # 5. Link nearest outdoor_nodes to public.building_entrances (ER: outdoor_nodes.entrance_id)

@@ -91,14 +91,25 @@ CREATE INDEX IF NOT EXISTS idx_outdoor_edges_wc ON routing.outdoor_edges (campus
 CREATE INDEX IF NOT EXISTS idx_outdoor_edges_acc_pt
   ON routing.outdoor_edges (accessibility_point_id) WHERE accessibility_point_id IS NOT NULL;
 
--- 5. Kampüs Graf Özeti (ana bağlı bileşen ID'leri — public.campuses tablosunu değiştirmez)
+-- 5. Kampüs Graf Özeti (ana bağlı bileşen ID'leri ve ayar dosyasından aktarılan RPC eşikleri)
 CREATE TABLE IF NOT EXISTS routing.campus_graph_meta (
   campus_id UUID PRIMARY KEY REFERENCES public.campuses(id) ON DELETE CASCADE,
   thresholds_standard TEXT NOT NULL DEFAULT 'TS 9111',
   main_raw_component_id BIGINT,
   main_wheelchair_component_id BIGINT,
+  max_snap_distance_m DOUBLE PRECISION NOT NULL DEFAULT 100.0,
+  same_location_tolerance_m DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+  profile_speeds_m_per_min JSONB NOT NULL DEFAULT '{"hareket_kisitli": 50.0, "standart": 75.0}'::jsonb,
+  thresholds_config JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Var olan kurulumlarda idempotent sütun yükseltmesi
+ALTER TABLE routing.campus_graph_meta
+  ADD COLUMN IF NOT EXISTS max_snap_distance_m DOUBLE PRECISION NOT NULL DEFAULT 100.0,
+  ADD COLUMN IF NOT EXISTS same_location_tolerance_m DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+  ADD COLUMN IF NOT EXISTS profile_speeds_m_per_min JSONB NOT NULL DEFAULT '{"hareket_kisitli": 50.0, "standart": 75.0}'::jsonb,
+  ADD COLUMN IF NOT EXISTS thresholds_config JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 -- RLS açık (istemci doğrudan routing tablolarına yazamaz; yalnızca SECURITY DEFINER RPC kullanır)
 ALTER TABLE routing.osm_import_runs ENABLE ROW LEVEL SECURITY;

@@ -1,6 +1,6 @@
 {
   "standard": "TS 9111 (Erişilebilirlik Kılavuzu)",
-  "version": "1.0",
+  "version": "1.1",
   "routing_thresholds": {
     "width_cm": {
       "passable_min": 100.0,
@@ -28,6 +28,29 @@
     "difficult": 2.5,
     "impassable": -1.0,
     "min_edge_cost_m": 0.1
+  },
+  "slope_direction_multipliers": {
+    "uphill_passable": 1.15,
+    "downhill_passable": 1.0,
+    "uphill_difficult": 3.0,
+    "downhill_difficult": 2.0,
+    "qualitative_incline_percent": 6.0
+  },
+  "kerb_height_cm_defaults": {
+    "flush": 0.0,
+    "no": 0.0,
+    "lowered": 2.0,
+    "rolled": 3.0,
+    "raised": 15.0,
+    "yes": 12.0
+  },
+  "rpc_settings": {
+    "max_snap_distance_m": 100.0,
+    "same_location_tolerance_m": 1.0,
+    "walking_speed_m_per_min": {
+      "hareket_kisitli": 50.0,
+      "standart": 75.0
+    }
   },
   "pedestrian_network_filter": {
     "allowed_highways": [

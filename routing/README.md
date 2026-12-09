@@ -24,9 +24,10 @@ python scripts/import_to_pgrouting.py --local-dev
 # 3. RPC doğrulaması (`anon` rolü, desteklenmeyen profil hatası, H1 merdivenli/merdivensiz kıyaslama)
 python scripts/route_query.py --campus-slug ktu-kanuni --verify-all
 
-# 4. SQL test paketi (Ali'nin rls_policies.test.sql dosyasının yanında)
+# 4. SQL ve Python test paketleri (CI'da .github/workflows/supabase-ci.yml ile otomatik koşar)
 psql -d sumru_local -U postgres -v ON_ERROR_STOP=1 -f ../supabase/tests/rls_policies.test.sql
 psql -d sumru_local -U postgres -v ON_ERROR_STOP=1 -f ../supabase/tests/routing_rpc.test.sql
+python -m unittest discover -s tests -p "test_*.py" -v
 
 # 5. İsteğe bağlı: tarayıcı önizleme haritası oluştur (poligondan dinamik merkezli)
 python scripts/build_preview_map.py --campus-slug ktu-kanuni

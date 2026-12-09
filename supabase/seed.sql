@@ -1,16 +1,15 @@
 -- Tekrar çalıştırılabilir (idempotent) başlangıç kampüs verisi
--- Not: Poligon KTÜ Kanuni Kampüsü için yaklaşık kapsayıcı sınırdır;
--- Burak'ın kesin OSM kampüs poligonu hazır olduğunda bu değer güncellenir.
+-- KTÜ Kanuni Kampüsü 13 noktalı kesin poligonu (routing/config/ktu_kanuni_polygon.geojson ile birebir eşzamanlı).
 
 INSERT INTO public.campuses (slug, name, boundary, center)
 VALUES (
   'ktu-kanuni',
   'KTÜ Kanuni Kampüsü',
   extensions.ST_GeomFromText(
-    'POLYGON((39.7630 40.9900, 39.7820 40.9900, 39.7820 41.0010, 39.7630 41.0010, 39.7630 40.9900))',
+    'POLYGON((39.7640 40.9995, 39.7640 40.9972, 39.7652 40.9958, 39.7666 40.9942, 39.7682 40.9918, 39.7712 40.9912, 39.7770 40.9913, 39.7779 40.9927, 39.7775 40.9958, 39.7756 40.9976, 39.7732 40.9992, 39.7688 40.9997, 39.7640 40.9995))',
     4326
   ),
-  extensions.ST_SetSRID(extensions.ST_MakePoint(39.7710, 40.9950), 4326)
+  extensions.ST_SetSRID(extensions.ST_MakePoint(39.770767, 40.995500), 4326)
 )
 ON CONFLICT (slug) DO UPDATE
 SET
