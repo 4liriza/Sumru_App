@@ -159,12 +159,14 @@ DECLARE
 BEGIN
   IF p_profile NOT IN ('hareket_kisitli', 'standart') THEN
     RAISE EXCEPTION 'Desteklenmeyen profil: "%". Şu an desteklenen profiller: hareket_kisitli, standart.', COALESCE(p_profile, 'NULL')
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.invalid_profile';
   END IF;
 
   IF p_speed_m_per_min IS NULL OR p_speed_m_per_min <= 0 THEN
     RAISE EXCEPTION 'Profil (%) için yürüme hızı ayar dosyasında tanımlı değil veya geçersiz.', p_profile
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.invalid_profile';
   END IF;
 
   SELECT
@@ -186,7 +188,9 @@ BEGIN
   WHERE id = p_end_edge_id AND campus_id = p_campus_id;
 
   IF v_se.id IS NULL OR v_ee.id IS NULL THEN
-    RAISE EXCEPTION 'Başlangıç veya hedef kenarı bulunamadı.' USING ERRCODE = 'P0002';
+    RAISE EXCEPTION 'Başlangıç veya hedef kenarı bulunamadı.'
+      USING ERRCODE = 'P0002',
+            DETAIL = 'route.error.no_route';
   END IF;
 
   v_start_label := COALESCE(p_start_meta->>'name', 'Başlangıç noktası');
@@ -464,7 +468,10 @@ BEGIN
         v_turn_code = 'straight'
         AND v_seg_is_stairs = v_grp_is_stairs
         AND COALESCE(v_seg_road_name, '') = COALESCE(v_grp_road_name, '')
-        AND (v_seg_highway = v_grp_highway OR NOT v_seg_is_stairs)
+        AND (
+          v_seg_highway = v_grp_highway
+          OR (NOT v_seg_is_stairs AND v_seg_len < 15.0)
+        )
       );
 
       IF v_same_road THEN
@@ -573,7 +580,8 @@ BEGIN
     END IF;
 
     RAISE EXCEPTION 'Seçilen başlangıç ve hedef arasında "%" profili için rota bulunamadı.', p_profile
-      USING ERRCODE = 'P0002';
+      USING ERRCODE = 'P0002',
+            DETAIL = 'route.error.no_route';
   END IF;
 
   -- Polyline gerçek hedef noktasında biter
@@ -700,6 +708,7 @@ BEGIN
   IF p_profile IS NULL OR p_profile NOT IN ('hareket_kisitli', 'standart') THEN
     RAISE EXCEPTION 'Desteklenmeyen profil: "%". Şu an desteklenen profiller: hareket_kisitli, standart.', COALESCE(p_profile, 'NULL')
       USING ERRCODE = '22023',
+            DETAIL = 'route.error.invalid_profile',
             HINT = 'Merdivensiz engelli rotası için p_profile = ''hareket_kisitli'' gönderin.';
   END IF;
 
@@ -709,7 +718,8 @@ BEGIN
      OR p_start_lat NOT BETWEEN -90.0 AND 90.0 OR p_end_lat NOT BETWEEN -90.0 AND 90.0
      OR p_start_lng NOT BETWEEN -180.0 AND 180.0 OR p_end_lng NOT BETWEEN -180.0 AND 180.0 THEN
     RAISE EXCEPTION 'Başlangıç ve bitiş koordinatları boş veya geçersiz aralıkta.'
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.invalid_coordinates';
   END IF;
 
   SELECT
@@ -734,7 +744,8 @@ BEGIN
 
   IF v_campus_id IS NULL THEN
     RAISE EXCEPTION 'Kampüs bulunamadı veya rota grafı yüklenmemiş: "%".', COALESCE(p_campus_slug, 'NULL')
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.campus_not_found';
   END IF;
 
   v_start_geom := extensions.ST_SetSRID(extensions.ST_MakePoint(p_start_lng, p_start_lat), 4326);
@@ -742,12 +753,14 @@ BEGIN
 
   IF NOT extensions.ST_Covers(v_campus_boundary, v_start_geom) THEN
     RAISE EXCEPTION 'Başlangıç konumu (%, %) "%" kampüs sınırları dışında.', p_start_lat, p_start_lng, p_campus_slug
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.out_of_campus';
   END IF;
 
   IF NOT extensions.ST_Covers(v_campus_boundary, v_end_geom) THEN
     RAISE EXCEPTION 'Hedef konumu (%, %) "%" kampüs sınırları dışında.', p_end_lat, p_end_lng, p_campus_slug
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.out_of_campus';
   END IF;
 
   -- En yakın kavşağa değil, en yakın yaya yolu kenarına (mid-edge) bağlan
@@ -817,13 +830,15 @@ BEGIN
   IF v_se.id IS NULL OR v_start_snap_m > v_max_snap_m THEN
     RAISE EXCEPTION 'Başlangıç konumu en yakın yaya yoluna çok uzak (% m; sınır: % m).',
       ROUND(COALESCE(v_start_snap_m, -1)::numeric, 1), v_max_snap_m
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.too_far_from_path';
   END IF;
 
   IF v_ee.id IS NULL OR v_end_snap_m > v_max_snap_m THEN
     RAISE EXCEPTION 'Hedef konumu en yakın yaya yoluna çok uzak (% m; sınır: % m).',
       ROUND(COALESCE(v_end_snap_m, -1)::numeric, 1), v_max_snap_m
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.too_far_from_path';
   END IF;
 
   RETURN routing._compute_route_from_edges(
@@ -895,7 +910,8 @@ DECLARE
 BEGIN
   IF p_profile IS NULL OR p_profile NOT IN ('hareket_kisitli', 'standart') THEN
     RAISE EXCEPTION 'Desteklenmeyen profil: "%". Şu an desteklenen profiller: hareket_kisitli, standart.', COALESCE(p_profile, 'NULL')
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.invalid_profile';
   END IF;
 
   SELECT
@@ -920,7 +936,8 @@ BEGIN
 
   IF v_campus_id IS NULL THEN
     RAISE EXCEPTION 'Kampüs bulunamadı veya rota grafı yüklenmemiş: "%".', COALESCE(p_campus_slug, 'NULL')
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.campus_not_found';
   END IF;
 
   SELECT b.id, b.code, b.name, b.centroid
@@ -935,7 +952,8 @@ BEGIN
 
   IF v_sb.id IS NULL OR v_eb.id IS NULL THEN
     RAISE EXCEPTION 'Başlangıç (%) veya hedef (%) bina kodu bulunamadı.', p_start_building_code, p_end_building_code
-      USING ERRCODE = 'P0002';
+      USING ERRCODE = 'P0002',
+            DETAIL = 'route.error.building_not_found';
   END IF;
 
   -- hareket_kisitli için erişilebilir girişi, standart için ana girişi tercih et
@@ -960,7 +978,8 @@ BEGIN
   IF NOT extensions.ST_Covers(v_campus_boundary, v_start_geom)
      OR NOT extensions.ST_Covers(v_campus_boundary, v_end_geom) THEN
     RAISE EXCEPTION 'Seçilen binalardan biri "%" kampüs sınırları dışında.', p_campus_slug
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.out_of_campus';
   END IF;
 
   IF p_profile = 'hareket_kisitli' THEN
@@ -1029,7 +1048,8 @@ BEGIN
   IF v_se.id IS NULL OR v_start_snap_m > v_max_snap_m
      OR v_ee.id IS NULL OR v_end_snap_m > v_max_snap_m THEN
     RAISE EXCEPTION 'Bina girişi en yakın yaya yoluna çok uzak (sınır: % m).', v_max_snap_m
-      USING ERRCODE = '22023';
+      USING ERRCODE = '22023',
+            DETAIL = 'route.error.too_far_from_path';
   END IF;
 
   RETURN routing._compute_route_from_edges(

@@ -73,9 +73,18 @@ Bu belge **T-16** kartı kapsamında seçilen **5 odak binayı**, her binanın *
   | `gorme_engelli` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
   | `isitme_engelli` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
   | `basit_mod` | Yakında (Dönem 2) | Şu an çağrılırsa açık `SQLSTATE 22023` hatası döner. |
+* **Makine Okunur Hata Anahtarları (`PG_EXCEPTION_DETAIL` / PostgREST `error.details` — `T-67` Sözleşmesi):**
+  | `DETAIL` Anahtarı | `ERRCODE` | Ne Zaman Döner? |
+  |---|---|---|
+  | `route.error.invalid_profile` | `22023` | Desteklenmeyen profil (ör. `gorme_engelli`, `isitme_engelli`, `basit_mod`, `NULL`) |
+  | `route.error.invalid_coordinates` | `22023` | `NULL`, `NaN` veya aralık dışı enlem/boylam |
+  | `route.error.campus_not_found` | `22023` | Bilinmeyen `p_campus_slug` veya grafı yüklenmemiş kampüs |
+  | `route.error.out_of_campus` | `22023` | Başlangıç veya hedef `public.campuses.boundary` dışında |
+  | `route.error.too_far_from_path` | `22023` | En yakın yaya yoluna uzaklık `max_snap_distance_m` eşiğinin üstünde |
+  | `route.error.no_route` | `P0002` | İki nokta arasında seçilen profil için bağlı rota bulunamadı |
+  | `route.error.building_not_found` | `P0002` | `calculate_route_between_buildings` çağrısında bilinmeyen bina kodu |
 * **Doğrulamalar & Uç Durumlar:**
-  - Boş (`NULL`), `NaN` veya aralık dışı koordinatlar → `SQLSTATE 22023`.
-  - `public.campuses.boundary` dışındaki veya en yakın graf düğümüne `> 100 m` uzak konumlar → `SQLSTATE 22023`.
-  - Başlangıç ve hedef aynı düğüme düşerse hata yerine `already_at_destination: true`, `total_distance_m: 0` varış yanıtı döner.
+  - Başlangıç ve hedef aynı kenarda `same_location_tolerance_m` içindeyse hata yerine `already_at_destination: true`, `total_distance_m: 0` varış yanıtı döner.
+  - Farklı `highway` türündeki (ör. `footway` → `residential`) segmentler düz devam edilse bile ayrı adım olarak raporlanır (yalnızca `< 15 m` merdivensiz kısa geçişler birleştirilir).
 * **Çıktı (`JSONB`) & i18n Uyumu:** `campus_slug`, `profile`, `voice_guidance: false`, `already_at_destination`, `summary`, `written_steps` (`step_no`, `turn`, `instruction_key`, `instruction_params`, `distance_m`, `highway`, `highway_key`, `road_name`, `is_steps`, `location: {latitude, longitude}` + yedek Türkçe `instruction`), `polyline` (`[{latitude, longitude}, ...]` — Cem'in `MapCoordinate` tipiyle birebir uyumlu), `geojson`. Mobil istemci adım metinlerini `instruction_key` / `turn` / `distance_m` / `road_name` alanlarından kendi `i18n` dosyasıyla üretir; `instruction` yedek metin olarak kalır.
 * **Güncel H1 Ölçütü (`KTU-REK` → `KTU-EEMBM`):** `standart` **723,4 m** (2 merdiven, 17 adım) vs. `hareket_kisitli` **844,6 m** (0 merdiven, 8 adım). *(Önceki 904,8 / 967,3 m sayıları farklı nokta çiftinden geliyordu; güncel ortak ölçüt bina→bina 723,4 / 844,6 m'dir.)*

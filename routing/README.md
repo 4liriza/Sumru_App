@@ -52,7 +52,7 @@ python routing/scripts/import_to_pgrouting.py \
 * **`public.calculate_route_between_buildings(p_campus_slug, p_start_building_code, p_end_building_code, p_profile DEFAULT 'hareket_kisitli')`**
 * **Yetki:** `SECURITY DEFINER`, `GRANT EXECUTE ... TO anon, authenticated`.
 * **Profiller:** `'hareket_kisitli'` (varsayılan, `is_stairs = TRUE` ve geçilemez kenarları dışlar) ve `'standart'` (H1 kıyaslama). Diğer profiller (ör. `'gorme_engelli'`) için açık `SQLSTATE 22023` hatası döner.
-* **Doğrulamalar:** Boş/geçersiz koordinatlar, `public.campuses.boundary` dışındaki konumlar veya en yakın yaya ağı düğümüne `> 100 m` uzak noktalar `SQLSTATE 22023` döner. Başlangıç ve bitiş aynı düğüme düşerse hata yerine 0 m varış (`already_at_destination: true`) yanıtı döner.
+* **Hata anahtarları (`error.details`):** `route.error.invalid_profile`, `route.error.invalid_coordinates`, `route.error.campus_not_found`, `route.error.out_of_campus`, `route.error.too_far_from_path`, `route.error.no_route`, `route.error.building_not_found`. Başlangıç ve bitiş aynı noktadaysa hata yerine 0 m varış (`already_at_destination: true`) yanıtı döner.
 * **i18n uyumu:** Her adım yapılandırılmış alanlar (`turn`, `highway_key`, `road_name`, `distance_m`, `is_steps`, `instruction_key`, `instruction_params`) içerir; mobil uygulama metni kendi i18n dosyasından kurar, `instruction` alanı Türkçe yedek metindir.
 * **H1 Kıyaslama Ölçütü (`KTU-REK` → `KTU-EEMBM`):** `standart` = **723,4 m** (2 merdiven, 17 adım) vs. `hareket_kisitli` = **844,6 m** (0 merdiven, 8 adım).
 
