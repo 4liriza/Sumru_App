@@ -1,4 +1,4 @@
--- T-53 & T-55: RLS, Auth tetikleyicisi, Storage/Fotoğraf, Kampüs sınırı ve BBOX testleri
+-- T-53 & T-55: RLS, Auth tetikleyicisi, Storage/Fotoğraf, Kampüs sınırı, BBOX ve Nokta Detayı testleri
 -- Tüm işlemler ROLLBACK ile geri alınır; veritabanında kalıcı test verisi bırakmaz.
 
 BEGIN;
@@ -18,6 +18,10 @@ DECLARE
   v_lat   DOUBLE PRECISION;
   v_lng   DOUBLE PRECISION;
   v_blocked BOOLEAN;
+  v_detail RECORD;
+  v_bucket RECORD;
+  v_storage_path_a TEXT;
+  v_storage_path_b TEXT;
 BEGIN
   -- 0. Kampüs hazırlığı
   SELECT id INTO v_campus_id FROM public.campuses WHERE slug = 'ktu-kanuni' LIMIT 1;
@@ -72,6 +76,29 @@ BEGIN
     (v_point_pending,  v_user_a::text || '/' || v_point_pending::text  || '/1.jpg', v_user_a),
     (v_point_rejected, v_user_a::text || '/' || v_point_rejected::text || '/2.jpg', v_user_a);
 
+  -- 1c. point-photos Storage bucket ayarları ve handle_new_user() RPC yetki kontrolü
+  PERFORM set_config('storage.allow_delete_query', 'true', true);
+
+  SELECT id, public, file_size_limit, allowed_mime_types
+  INTO v_bucket
+  FROM storage.buckets
+  WHERE id = 'point-photos';
+
+  IF v_bucket.id IS NULL
+     OR v_bucket.public IS DISTINCT FROM TRUE
+     OR v_bucket.file_size_limit IS DISTINCT FROM 5242880
+     OR NOT (v_bucket.allowed_mime_types @> ARRAY['image/jpeg', 'image/png', 'image/webp']) THEN
+    RAISE EXCEPTION 'FAIL [1c]: point-photos Storage bucket yapılandırması beklenenle uyuşmuyor';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.handle_new_user()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL [1d]: handle_new_user() fonksiyonu anon/authenticated tarafından çağrılabiliyor';
+  END IF;
+
+  v_storage_path_a := v_user_a::text || '/' || v_point_pending::text || '/storage_test.jpg';
+  v_storage_path_b := v_user_b::text || '/' || v_point_pending::text || '/yetkisiz_klasor.jpg';
+
   -- ==========================================================
   -- 2. GİRİŞ YAPMAMIŞ (anon) TESTLERİ
   -- ==========================================================
@@ -112,6 +139,37 @@ BEGIN
   WHERE id = v_point_rejected;
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'FAIL [2c-bbox-rej]: points_in_bbox rejected noktayı sızdırdı';
+  END IF;
+
+  -- 2c-filtre & kutu dışı: tür filtresi eşleşmeyince ve bbox dışında 0 dönmeli
+  SELECT count(*) INTO v_count
+  FROM public.points_in_bbox(39.760, 40.985, 39.785, 41.005, ARRAY['elevator'])
+  WHERE id = v_point_pending;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL [2c-bbox-type]: points_in_bbox tür filtresi rampayı dışlamadı';
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.points_in_bbox(39.700, 40.900, 39.710, 40.910)
+  WHERE id = v_point_pending;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL [2c-bbox-out]: points_in_bbox kutu dışındaki noktayı döndürdü';
+  END IF;
+
+  -- 2f. get_point_detail RPC'si anon ile pending noktayı fotoğraf ve oy sayılarıyla döndürmeli, rejected döndürmemeli
+  SELECT * INTO v_detail FROM public.get_point_detail(v_point_pending);
+  IF v_detail.id IS DISTINCT FROM v_point_pending
+     OR v_detail.type IS DISTINCT FROM 'ramp'
+     OR v_detail.status IS DISTINCT FROM 'pending'
+     OR jsonb_array_length(v_detail.photos) <> 1
+     OR v_detail.approve_count <> 0
+     OR v_detail.reject_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL [2f-detail]: anon get_point_detail beklenen alanları döndürmedi';
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.get_point_detail(v_point_rejected);
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL [2f-detail-rej]: anon get_point_detail rejected noktayı sızdırdı';
   END IF;
 
   -- 2d. Nokta ekleyememeli
@@ -272,6 +330,36 @@ BEGIN
     RAISE EXCEPTION 'FAIL [3j]: normal kullanıcı kendi noktasını onaylayabildi';
   END IF;
 
+  -- 3k. Kendi rejected noktasını get_point_detail ile görebilmeli
+  SELECT * INTO v_detail FROM public.get_point_detail(v_point_rejected);
+  IF v_detail.id IS DISTINCT FROM v_point_rejected
+     OR jsonb_array_length(v_detail.photos) <> 1 THEN
+    RAISE EXCEPTION 'FAIL [3k]: kullanıcı kendi rejected noktasını get_point_detail ile göremedi';
+  END IF;
+
+  -- 3l. Storage (point-photos): kendi {user_id}/ klasörüne yazabilmeli, başkasının klasörüne yazamamalı
+  INSERT INTO storage.objects (bucket_id, name, owner, owner_id)
+  VALUES ('point-photos', v_storage_path_a, v_user_a, v_user_a::text);
+
+  UPDATE storage.objects
+  SET metadata = '{"cacheControl":"3600"}'::jsonb
+  WHERE bucket_id = 'point-photos' AND name = v_storage_path_a;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'FAIL [3l-update]: kullanıcı kendi point-photos nesnesini güncelleyemedi';
+  END IF;
+
+  v_blocked := FALSE;
+  BEGIN
+    INSERT INTO storage.objects (bucket_id, name, owner, owner_id)
+    VALUES ('point-photos', v_storage_path_b, v_user_a, v_user_a::text);
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := TRUE;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL [3l-other-folder]: user_a başka kullanıcının Storage klasörüne dosya ekleyebildi';
+  END IF;
+
   -- ==========================================================
   -- 4. BAŞKA NORMAL KULLANICI (user_b) TESTLERİ
   -- ==========================================================
@@ -335,6 +423,27 @@ BEGIN
     RAISE EXCEPTION 'FAIL [4e]: user_b başkasının noktasını güncelleyebildi';
   END IF;
 
+  -- 4f. get_point_detail oy ve fotoğraf sayısını doğru göstermeli; başkasının rejected noktası ve Storage silme kapalı olmalı
+  SELECT * INTO v_detail FROM public.get_point_detail(v_point_pending);
+  IF v_detail.approve_count <> 1
+     OR v_detail.reject_count <> 0
+     OR jsonb_array_length(v_detail.photos) <> 2 THEN
+    RAISE EXCEPTION 'FAIL [4f-detail]: get_point_detail approve_count=%, photos=% beklenenle uyuşmuyor',
+      v_detail.approve_count, jsonb_array_length(v_detail.photos);
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.get_point_detail(v_point_rejected);
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL [4f-detail-rej]: user_b başkasının rejected noktasını get_point_detail ile görebildi';
+  END IF;
+
+  DELETE FROM storage.objects
+  WHERE bucket_id = 'point-photos' AND name = v_storage_path_a;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 0 THEN
+    RAISE EXCEPTION 'FAIL [4f-storage-del]: user_b başkasının Storage dosyasını silebildi';
+  END IF;
+
   -- ==========================================================
   -- 5. MODERATÖR TESTLERİ
   -- ==========================================================
@@ -356,8 +465,22 @@ BEGIN
     RAISE EXCEPTION 'FAIL [5b]: moderatör noktayı onaylayamadı';
   END IF;
 
+  -- 5c. Moderatör rejected nokta detayını görebilmeli ve Storage dosyasını silebilmeli
+  SELECT * INTO v_detail FROM public.get_point_detail(v_point_rejected);
+  IF v_detail.id IS DISTINCT FROM v_point_rejected
+     OR jsonb_array_length(v_detail.photos) <> 1 THEN
+    RAISE EXCEPTION 'FAIL [5c-detail]: moderatör rejected nokta detayını göremedi';
+  END IF;
+
+  DELETE FROM storage.objects
+  WHERE bucket_id = 'point-photos' AND name = v_storage_path_a;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'FAIL [5c-storage-del]: moderatör point-photos dosyasını silemedi';
+  END IF;
+
   RESET ROLE;
-  RAISE NOTICE 'PASS: Tüm RLS, Storage/fotoğraf, kampüs sınırı ve bbox testleri başarıyla geçti.';
+  RAISE NOTICE 'PASS: Tüm RLS, Storage/fotoğraf, kampüs sınırı, bbox ve nokta detayı testleri başarıyla geçti.';
 END $$;
 
 ROLLBACK;
