@@ -1,0 +1,86 @@
+name: supabase-ci
+
+# Veritabanı ve rotalama CI: tüm migration'lar + seed.sql + RLS testleri + deterministik rotalama testleri.
+# Secret kullanmaz, harici ağa (Overpass) bağlanmaz (fork PR'ları güvenli).
+
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - "routing/**"
+      - ".github/workflows/supabase-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "routing/**"
+      - ".github/workflows/supabase-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  db-and-routing-tests:
+    name: migrations, RLS & routing tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgrouting/pgrouting:16-3.5-3.6
+        env:
+          POSTGRES_DB: sumru_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d sumru_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: sumru_ci
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Install routing Python dependencies
+        run: pip install -r routing/requirements.txt
+
+      - name: Apply local Supabase bootstrap, all migrations, and seed.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f routing/sql/00_local_dev_bootstrap.sql
+          for f in supabase/migrations/*.sql; do
+            echo "Applying $f"
+            psql -v ON_ERROR_STOP=1 -f "$f"
+          done
+          psql -v ON_ERROR_STOP=1 -f supabase/seed.sql
+
+      - name: Run Ali's RLS, Storage, BBOX & Campus Boundary tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_policies.test.sql
+
+      - name: Run deterministic routing SQL tests (no OSM dependency)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/routing_rpc.test.sql
+
+      - name: Run Python routing config, polygon sync & slope/curb unit tests
+        run: python -m unittest discover -s routing/tests -p "test_*.py" -v

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.log
+*.dump
+*.sql.bak
+
+# Betikle yeniden üretilebilen büyük OSM/önizleme çıktıları (PR hijyeni için hariç)
+data/
+preview_map.html

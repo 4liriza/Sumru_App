@@ -1,0 +1,125 @@
+{
+  "campus_slug": "ktu-kanuni",
+  "focus_buildings": [
+    {
+      "code": "KTU-REK",
+      "name": "Karadeniz Teknik Üniversitesi Rektörlük",
+      "category": "administrative",
+      "centroid": { "latitude": 40.9978019, "longitude": 39.7707182 },
+      "entrances": [
+        {
+          "label": "Rektörlük Ana Giriş (Ön Merdiven)",
+          "latitude": 40.9978019,
+          "longitude": 39.7707182,
+          "is_main": true,
+          "is_accessible": false,
+          "description": "Ön cephe ana girişi; saha ölçüm gününde GPS ve basamak sayısı kesinleştirilecek."
+        },
+        {
+          "label": "Rektörlük Erişilebilir Giriş (Rampa Aksı)",
+          "latitude": 40.9977600,
+          "longitude": 39.7706800,
+          "is_main": false,
+          "is_accessible": true,
+          "description": "Rampa/yan giriş aksı; sahada GPS, rampa eğimi (%) ve kapı genişliği (cm) doğrulanacak."
+        }
+      ]
+    },
+    {
+      "code": "KTU-EEMBM",
+      "name": "Elektrik-Elektronik ve Bilgisayar Mühendisliği",
+      "category": "academic",
+      "centroid": { "latitude": 40.9927230, "longitude": 39.7750767 },
+      "entrances": [
+        {
+          "label": "EEM/BM Ana ve Erişilebilir Giriş (Zemin Kat)",
+          "latitude": 40.9930420,
+          "longitude": 39.7755420,
+          "is_main": true,
+          "is_accessible": true,
+          "description": "OSM node/6847330114 (entrance=main, level=0, wheelchair=yes); sahada rampa eğimi ve genişlik doğrulanacak."
+        },
+        {
+          "label": "EEM/BM İkincil Giriş (3. Kat)",
+          "latitude": 40.9925190,
+          "longitude": 39.7748010,
+          "is_main": false,
+          "is_accessible": false,
+          "description": "OSM node/13992616467 (entrance=secondary, level=3, wheelchair=no)."
+        }
+      ]
+    },
+    {
+      "code": "KTU-KUT",
+      "name": "Faik Ahmet Barutçu Kütüphanesi",
+      "category": "library",
+      "centroid": { "latitude": 40.9981240, "longitude": 39.7719712 },
+      "entrances": [
+        {
+          "label": "Kütüphane Ana Giriş (Ön Merdivenler)",
+          "latitude": 40.9981240,
+          "longitude": 39.7719712,
+          "is_main": true,
+          "is_accessible": false,
+          "description": "Ön merdivenli ana giriş; graf analizinde ham düğüm merdiven segmentine bağlanıyor."
+        },
+        {
+          "label": "Kütüphane Erişilebilir Giriş (Merdivensiz Aks)",
+          "latitude": 40.9980500,
+          "longitude": 39.7719100,
+          "is_main": false,
+          "is_accessible": true,
+          "description": "Merdivensiz yan/rampa giriş aksı; sahada kesin GPS, rampa eğimi ve zemin durumu ölçülecek."
+        }
+      ]
+    },
+    {
+      "code": "KTU-FRB",
+      "name": "KTÜ Farabi Hastanesi",
+      "category": "health",
+      "centroid": { "latitude": 40.9923936, "longitude": 39.7694093 },
+      "entrances": [
+        {
+          "label": "Farabi Hastanesi Acil Giriş",
+          "latitude": 40.9932840,
+          "longitude": 39.7683230,
+          "is_main": true,
+          "is_accessible": true,
+          "description": "OSM node/11375344750 (Acil Giriş); sahada kaldırım rampası ve geçiş genişliği doğrulanacak."
+        },
+        {
+          "label": "Farabi Hastanesi Poliklinik Erişilebilir Giriş",
+          "latitude": 40.9923936,
+          "longitude": 39.7694093,
+          "is_main": false,
+          "is_accessible": true,
+          "description": "Poliklinik önü düz ayak/rampa girişi; sahada kesin GPS ve eğim ölçülecek."
+        }
+      ]
+    },
+    {
+      "code": "KTU-OGR",
+      "name": "Öğrenci İşleri Daire Başkanlığı",
+      "category": "administrative",
+      "centroid": { "latitude": 40.9983504, "longitude": 39.7679967 },
+      "entrances": [
+        {
+          "label": "Öğrenci İşleri Ana Giriş",
+          "latitude": 40.9983504,
+          "longitude": 39.7679967,
+          "is_main": true,
+          "is_accessible": false,
+          "description": "A Kapısı - 15 Temmuz Meydanı aksındaki ana giriş; sahada GPS ve eşik yüksekliği ölçülecek."
+        },
+        {
+          "label": "Öğrenci İşleri Erişilebilir Giriş (Rampa)",
+          "latitude": 40.9983200,
+          "longitude": 39.7679400,
+          "is_main": false,
+          "is_accessible": true,
+          "description": "Engelli rampalı giriş; sahada kesin GPS, rampa eğimi ve kapı genişliği ölçülecek."
+        }
+      ]
+    }
+  ]
+}
