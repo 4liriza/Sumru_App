@@ -37,7 +37,7 @@
     "eslint-config-prettier": "^10.1.9",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.16",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "react-test-renderer": "19.3.0",
     "typescript": "^6.0.3"
   },
