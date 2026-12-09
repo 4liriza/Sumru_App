@@ -56,8 +56,14 @@ CREATE TABLE IF NOT EXISTS storage.objects (
   bucket_id TEXT REFERENCES storage.buckets(id),
   name TEXT NOT NULL,
   owner UUID,
+  owner_id TEXT,
+  metadata JSONB DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE storage.objects
+  ADD COLUMN IF NOT EXISTS owner_id TEXT,
+  ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::jsonb;
 
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON storage.objects TO anon, authenticated;

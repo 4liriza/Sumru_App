@@ -2,7 +2,7 @@
 
 services:
   db:
-    image: pgrouting/pgrouting:16-3.4-3.6
+    image: pgrouting/pgrouting:16-3.5-3.6
     container_name: sumru_routing_local_db
     restart: unless-stopped
     environment:
